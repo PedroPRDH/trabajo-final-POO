@@ -451,7 +451,10 @@ class Ingresante {
     Object.assign(this, { nombre, documentos: [...documentos], tipo, raza, clan, ciudad, imagen, motivoVisita });
   }
   // Se presenta (propio de cada subclase) y luego explica el motivo de su visita.
-  responderInterrogatorio() { return (this.urgente ? '¡Es una emergencia, necesito pasar ya! ' : '') + this.darPresentacion() + ' ' + this.motivoVisita; }
+  responderInterrogatorio() {
+    if (this.encuentro) return this.encuentro.lineas(this.encuentro.campania);
+    return (this.urgente ? '¡Es una emergencia, necesito pasar ya! ' : '') + this.darPresentacion() + ' ' + this.motivoVisita;
+  }
   // Eventos especiales: un VIP está eximido del control y una urgencia acorta el tiempo (y duplica los puntos).
   eximidoDeControl() { return false; }
   get motivoAceptacion() { return 'Todos los datos del ingresante estaban en orden y al día.'; }
@@ -742,11 +745,11 @@ const MOTIVOS = {
 const DEFECTOS = ['nombre', 'origen', 'dni', 'raza', 'vencido', 'nacimiento', 'falta', 'amenaza'];
 let contadorIngresantes = 0;
 
-function crearIngresanteAleatorio(probDefecto = 0.4) {
-  const per = sorteo(PERFILES);
-  const nombre = sorteo(NOMBRES);
-  const tipo = sorteo(['CIUDADANO', 'TURISTA', 'TRABAJADOR']);
-  const origen = sorteo(CIUDADES), clan = sorteo(CLANES);
+function crearIngresanteAleatorio(probDefecto = 0.4, forzar = null) {
+  const per = forzar ? PERFILES.find(p => p.aspecto === forzar.aspecto) : sorteo(PERFILES);
+  const nombre = forzar ? forzar.nombre : sorteo(NOMBRES);
+  const tipo = forzar ? forzar.tipo : sorteo(['CIUDADANO', 'TURISTA', 'TRABAJADOR']);
+  const origen = forzar ? forzar.origen : sorteo(CIUDADES), clan = forzar ? forzar.clan : sorteo(CLANES);
   const nac = D(1960 + Math.floor(Math.random() * 130), 1 + Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 28));
   const nro = 20000000 + Math.floor(Math.random() * 25000000);
   const ven = () => D(2160 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 28));
@@ -755,7 +758,7 @@ function crearIngresanteAleatorio(probDefecto = 0.4) {
   // Defectos posibles según los documentos que lleva cada tipo (un ciudadano solo trae DNI: no hay con qué comparar nombres u orígenes).
   const posibles = tipo === 'CIUDADANO' ? ['raza', 'vencido', 'nacimiento', 'amenaza']
     : tipo === 'TURISTA' ? ['nombre', 'origen', 'raza', 'vencido', 'nacimiento', 'falta', 'amenaza'] : DEFECTOS;
-  const defecto = Math.random() < probDefecto ? sorteo(posibles) : null;
+  const defecto = forzar ? forzar.defecto : (Math.random() < probDefecto ? sorteo(posibles) : null);
   const ndocs = tipo === 'CIUDADANO' ? 1 : tipo === 'TURISTA' ? 2 : 3;
   const k = Math.floor(Math.random() * ndocs), k2 = 1 + Math.floor(Math.random() * (ndocs - 1 || 1));
 
@@ -775,11 +778,12 @@ function crearIngresanteAleatorio(probDefecto = 0.4) {
   if (tipo !== 'CIUDADANO' && !d.faltaPasaporte) docs.push(new Pasaporte(d.nombre[1], d.origen[1], ok, d.ven[1], d.nac[1], d.raza[1], 'hue_' + per.hue + '.webp', clan, 'foto_' + per.foto + '.webp'));
   if (tipo === 'TRABAJADOR' && !d.faltaPermiso) docs.push(new Permiso(d.nombre[2], d.origen[2], ok, d.ven[2], d.nro[1], sorteo(OCUPACIONES), 2000 + (++contadorIngresantes), clan));
   const img = 'ing_' + per.aspecto + '.webp', motivo = sorteo(MOTIVOS[tipo]);
-  if (Math.random() < 0.07) return new IngresanteVip(nombre, [], 'DIPLOMATICO', per.raza, clan, origen, img, 'Vengo a entregar un mensaje oficial.');
+  if (!forzar && Math.random() < 0.07) return new IngresanteVip(nombre, [], 'DIPLOMATICO', per.raza, clan, origen, img, 'Vengo a entregar un mensaje oficial.');
   const ing = defecto === 'amenaza'
     ? new Enemigo(nombre, docs, tipo, per.raza, clan, origen, img, motivo, Math.random() < 0.6)
     : new IngresanteRegular(nombre, docs, tipo, per.raza, clan, origen, img, motivo);
-  ing.urgente = Math.random() < 0.12;
+  ing.urgente = !forzar && Math.random() < 0.12;
+  if (forzar) ing.encuentro = forzar.encuentro;
   return ing;
 }
 
@@ -809,6 +813,14 @@ class Partida {
     this.reglas = crearVariacionAleatoria();
     this.cargarPoliticasDelDia();
     this.fila = crearFila(Math.min(0.85, Math.max(0.15, (campania ? campania.probDefecto : 0.4) + dif.defectos)));
+    this.campania = campania;
+    if (campania) {
+      for (const e of ENCUENTROS.filter(x => x.dia === campania.dia)) {
+        e.campania = campania;
+        const ing = crearIngresanteAleatorio(0, { ...e, encuentro: e });
+        this.fila.splice(Math.floor(Math.random() * (this.fila.length + 1)), 0, ing);
+      }
+    }
     this.total = this.fila.length;
     // En el 70% de las partidas llega un comunicado a mitad de la fila que cambia las reglas del día.
     this.cambioEn = Math.random() < 0.7 ? Math.floor(this.total / 2) : -1;
@@ -890,15 +902,21 @@ class Partida {
     const acierto = this.gestor.evaluarDecision(acepta, puedeIngresar);
     let motivo = '';
     if (!acierto) motivo = acepta ? fallida.motivoRechazo : this.actual.motivoAceptacion;
-    return this.cerrarTurno(acierto, motivo, acepta);
+    const enc = this.actual.encuentro;
+    const res = this.cerrarTurno(acierto, motivo, acepta);
+    if (enc && this.campania) res.historia = resolverEncuentro(this.campania, enc, acepta);
+    return res;
   }
   // Si se acaba el tiempo con alguien en la ventanilla, el ingresante se retira y cuenta como error.
   // Tiempo para el ingresante en ventanilla: la mitad (mínimo 20 s) si es una urgencia.
   segundosActual() { return this.actual && this.actual.urgente ? Math.max(20, Math.floor(this.segundos / 2)) : this.segundos; }
   agotarTiempo() {
     if (!this.actual || !['INTERROGATORIO', 'DOCUMENTOS', 'ATENDIENDO', 'SELLO'].includes(this.estado)) return null;
+    const enc = this.actual.encuentro;
     this.gestor.penalizar();
-    return this.cerrarTurno(false, 'Tiempo agotado', null);
+    const res = this.cerrarTurno(false, 'Tiempo agotado', null);
+    if (enc && this.campania) res.historia = resolverEncuentro(this.campania, enc, null);
+    return res;
   }
 }
 
@@ -972,7 +990,7 @@ class Campania {
     this.dia = 1; this.reputacion = 10; this.creditos = 0; this.puntajeTotal = 0;
     this.bonoTiempo = 0; this.escudos = 0; this.colados = 0; this.dias = [];
     // Variables de la historia (las fases siguientes las usan para diálogos y finales).
-    this.lealtad = 0; this.red = 0; this.familia = 3; this.fracaso = null; this.balance = null;
+    this.lealtad = 0; this.red = 0; this.familia = 3; this.fracaso = null; this.balance = null; this.flags = {}; this.diario = [];
   }
   get alquiler() { return 700 + 100 * Math.floor((this.dia - 1) / 3); }
   get comida() { return 500; }
@@ -991,6 +1009,8 @@ class Campania {
     // Lealtad a la Central: sube con jornadas limpias y baja con cada ingresante colado.
     this.lealtad = Math.max(-5, Math.min(20, this.lealtad + (st.errores === 0 ? 2 : st.errores <= 2 ? 1 : 0) - st.colados));
     this.balance = this.ultimoDia ? null : this._pagarGastos(st.puntaje);
+    if (this.balance) this.balance.historia = this.diario;
+    this.diario = [];
     guardarLS('frontier-historia', { dia: this.dia, lealtad: this.lealtad, red: this.red, familia: this.familia });
     const ganados = [];
     if (st.errores === 0) ganados.push('dia_perfecto');
@@ -1047,6 +1067,70 @@ const COMUNICADOS = [
   ['Última advertencia', 'Se evalúa la lealtad de cada inspector. Todo lo que hiciste queda registrado en tu legajo.'],
   ['Orden final', 'Hoy se decide el futuro de la Puerta. Es tu última jornada como inspector: hacé lo que tengas que hacer.'],
 ];
+
+// Personajes con historia: vuelven en distintos días y le piden al inspector algo que choca con las reglas.
+// "defecto" es lo que tienen mal en los papeles (null = en regla). "aceptar" y "rechazar" dicen qué pasa según lo que decidas.
+const ENCUENTROS = [
+  { id: 'mara1', dia: 2, aspecto: 'viajera_naranja', nombre: 'Mara', tipo: 'TURISTA', origen: 'HASGARD', clan: 'PUERTO_UMBRAL', defecto: 'vencido',
+    lineas: () => 'Soy Mara. Mi hermano está atrapado en Namek y tengo que ir a buscarlo. Sé que mi pasaporte se venció, pero no tengo tiempo de renovarlo. Por favor.',
+    aceptar: { texto: 'Mara cruzó con lágrimas en los ojos. Te dijo que no lo iba a olvidar.', efectos: { red: 1, lealtad: -1, flag: 'mara_ayudada' } },
+    rechazar: { texto: 'Mara se fue mirando el piso. En la fila alguien murmura que la Central no tiene corazón.', efectos: { lealtad: 1 } } },
+  { id: 'tomas1', dia: 3, aspecto: 'minero', nombre: 'Tomás', tipo: 'TRABAJADOR', origen: 'BALES', clan: 'TITAN_DIGITAL', defecto: 'falta',
+    lineas: () => 'Soy Tomás, trabajo en las minas del paso. Hoy me olvidé el permiso, pero te dejo 400 créditos por la molestia y no hablamos más del tema.',
+    aceptar: { texto: 'Tomás te dejó 400 créditos sobre el mostrador y se fue sin mirar atrás.', efectos: { creditos: 400, lealtad: -1, flag: 'tomas_soborno' } },
+    rechazar: { texto: 'Tomás guardó los créditos y se fue refunfuñando. Mañana sabrá que no aceptás favores.', efectos: { lealtad: 1 } } },
+  { id: 'cr7a', dia: 4, aspecto: 'robot_mensajero', nombre: 'Cr7', tipo: 'TURISTA', origen: 'HASGARD', clan: 'PUERTO_UMBRAL', defecto: null,
+    lineas: () => 'MENSAJERO CR-7 REPORTANDO. LLEVO CARTAS SELLADAS PARA LA CIUDAD. UNA DE ELLAS NO TIENE SELLO DE LA CENTRAL: DICE "AURORA".',
+    aceptar: { texto: 'CR-7 entregó las cartas. Una de ellas llegó a manos de la Red.', efectos: { red: 1, flag: 'cr7_paso' } },
+    rechazar: { texto: 'CR-7 fue retenido y la carta de Aurora terminó en la Central. Te felicitan por el hallazgo.', efectos: { lealtad: 2 } } },
+  { id: 'guardiana1', dia: 4, aspecto: 'guardian_cristal', nombre: 'Seren', tipo: 'TURISTA', origen: 'NAMEK', clan: 'UNION_MAGICA', defecto: 'nacimiento',
+    lineas: () => 'Soy oficial de la Unión Mágica y tengo prisa. Mis papeles tienen un error de fecha, nada grave. Sería una lástima que tu familia se enterara de lo difícil que se puede poner la ciudad.',
+    aceptar: { texto: 'La oficial pasó sin mirar atrás. En tu legajo quedó anotada una excepción.', efectos: { lealtad: -2, flag: 'guardiana_cedida' } },
+    rechazar: { texto: 'La oficial apretó la mandíbula. Esa noche alguien golpeó la puerta de tu casa: tu familia está asustada.', efectos: { familia: -1, lealtad: 1, flag: 'guardiana_enojada' } } },
+  { id: 'zyl1', dia: 5, aspecto: 'alien_tres_ojos', nombre: 'Zyl', tipo: 'TRABAJADOR', origen: 'LANDER', clan: 'PUERTO_UMBRAL', defecto: 'raza',
+    lineas: () => 'Me llamo Zyl. En Lander no queda nada para mí. Mi documento dice otra raza por un error del registro, pero soy quien digo ser. Necesito trabajar.',
+    aceptar: { texto: 'Zyl cruzó en silencio. Un hombre de la Red le hizo una seña desde lejos.', efectos: { red: 2, lealtad: -1, flag: 'zyl_ayudado' } },
+    rechazar: { texto: 'Zyl se alejó por el camino de tierra. Quizás pruebe otro día.', efectos: { lealtad: 1 } } },
+  { id: 'mara2', dia: 6, aspecto: 'viajera_naranja', nombre: 'Mara', tipo: 'TURISTA', origen: 'HASGARD', clan: 'PUERTO_UMBRAL', defecto: null,
+    lineas: c => c.flags.mara_ayudada
+      ? 'Inspector, soy yo, Mara. Encontré a mi hermano gracias a vos. Ahora vuelvo con todo en regla, por si querés revisar.'
+      : 'Inspector, soy Mara otra vez. Renové mi pasaporte. Mi hermano sigue esperando. Ahora está todo en orden.',
+    aceptar: { texto: 'Mara cruzó con los papeles en regla. Esta vez sonrió.', efectos: { lealtad: 1 } },
+    rechazar: { texto: 'Mara se quedó mirándote sin entender. Sus papeles estaban bien.', efectos: { lealtad: -1, red: -1 } } },
+  { id: 'tomas2', dia: 7, aspecto: 'minero', nombre: 'Tomás', tipo: 'TRABAJADOR', origen: 'BALES', clan: 'TITAN_DIGITAL', defecto: 'vencido',
+    lineas: c => c.flags.tomas_soborno
+      ? 'Otra vez yo, Tomás. Esta vez son 800 créditos, ya sabés cómo es la cosa. El permiso está vencido.'
+      : 'Soy Tomás. Mi permiso venció y no puedo parar de trabajar. Te ofrezco 800 créditos, nadie tiene que enterarse.',
+    aceptar: { texto: 'Tomás dejó 800 créditos y una sonrisa. Cada vez es más difícil decirle que no.', efectos: { creditos: 800, lealtad: -2 } },
+    rechazar: { texto: 'Tomás se fue sin decir nada. Dicen que ya no viene tanto a la Puerta.', efectos: { lealtad: 1 } } },
+  { id: 'mara3', dia: 9, aspecto: 'viajera_naranja', nombre: 'Mara', tipo: 'TURISTA', origen: 'HASGARD', clan: 'PUERTO_UMBRAL', defecto: 'falta',
+    lineas: () => 'Inspector, por favor, es la última vez. Traigo a mi hermano, pero perdí los papeles de los dos en el camino. Solo necesito cruzar hoy.',
+    aceptar: { texto: 'Mara y su hermano cruzaron juntos. Se despidió con la mano desde lejos.', efectos: { red: 1, lealtad: -2, flag: 'mara_final' } },
+    rechazar: { texto: 'Mara se sentó al costado del camino con su hermano. No se movió de ahí.', efectos: { lealtad: 1 } } },
+  { id: 'zyl2', dia: 9, aspecto: 'alien_tres_ojos', nombre: 'Zyl', tipo: 'TRABAJADOR', origen: 'LANDER', clan: 'PUERTO_UMBRAL', defecto: 'raza',
+    lineas: c => c.flags.zyl_ayudado
+      ? 'Zyl otra vez. Gracias por lo del otro día. Hoy vengo por mis amigos: el registro volvió a fallar.'
+      : 'Zyl, el de Lander. Sigo sin documentos correctos. Hoy lo intento una vez más.',
+    aceptar: { texto: 'Zyl cruzó. Un grupo lo esperaba del otro lado con una manta.', efectos: { red: 2, lealtad: -2 } },
+    rechazar: { texto: 'Zyl bajó la cabeza. Un hombre de la Red lo tomó del hombro y se lo llevó.', efectos: { lealtad: 1 } } }
+];
+
+// Aplica lo que pasó con un personaje según lo que decidió el inspector (acepta: true, false o null si se agotó el tiempo).
+function resolverEncuentro(c, enc, acepta) {
+  let texto;
+  if (acepta === null) texto = enc.nombre + ' se cansó de esperar y se fue sin cruzar.';
+  else {
+    const r = acepta ? enc.aceptar : enc.rechazar, ef = r.efectos;
+    texto = r.texto;
+    c.lealtad = Math.max(-5, Math.min(20, c.lealtad + (ef.lealtad || 0)));
+    c.red = Math.max(0, c.red + (ef.red || 0));
+    c.familia = Math.max(1, Math.min(3, c.familia + (ef.familia || 0)));
+    c.creditos = Math.max(0, c.creditos + (ef.creditos || 0));
+    if (ef.flag) c.flags[ef.flag] = true;
+  }
+  c.diario.push(texto);
+  return texto;
+}
 
 function mostrarComunicadoDia(contenedor, campania, continuar) {
   const velo = document.createElement('div'); velo.className = 'camp';
@@ -1123,6 +1207,10 @@ function mostrarCampania(contenedor, campania, partida, fin, acciones) {
       el('p', bl.faltas ? 'camp-noticia' : 'camp-stats', bl.faltas
         ? 'No alcanzó para todo: tu familia está ' + ESTADOS_FAMILIA[bl.familia] + '.'
         : 'Tu familia está ' + ESTADOS_FAMILIA[bl.familia] + '.');
+    }
+    if (bl && bl.historia && bl.historia.length) {
+      el('h3', null, 'LO QUE PASÓ HOY');
+      bl.historia.forEach(t => el('p', 'camp-noticia', '• ' + t));
     }
     el('h3', null, 'MEJORAS');
     const lista = el('div', 'camp-mejoras');
@@ -1507,6 +1595,8 @@ function arrancarTiempo() {
 function pararTiempo() { Cronometro.detener(); show($('tiempo'), false); }
 
 // Comunicado de la central: cambian las reglas del día a mitad de la fila.
+function avisoHistoria(res) { return res && res.historia ? '\n<em>' + res.historia + '</em>' : ''; }
+
 function avisoComunicado(res) {
   if (!res || !res.comunicado) return '';
   libroAbierto = false; renderLibro(true);
@@ -1522,7 +1612,7 @@ function tiempoAgotado() {
   pararTiempo();
   limpiarDocumentos();
   Sonido.efecto('error');
-  setDialogo('<strong>¡Se acabó el tiempo!</strong>\n' + actual.nombre + ' se retiró de la ventanilla. Reputación -3.' + avisoComunicado(res), 'bad');
+  setDialogo('<strong>¡Se acabó el tiempo!</strong>\n' + actual.nombre + ' se retiró de la ventanilla. Reputación -3.' + avisoHistoria(res) + avisoComunicado(res), 'bad');
   partida.actual = null;
   renderHud(); renderVentanilla(false); renderAcciones();
   if (res.fin) setTimeout(() => finDePartida(res.fin), 900);
@@ -1575,9 +1665,9 @@ function decidir(acepta) {
   setTimeout(() => Sonido.efecto(res.acierto ? 'acierto' : 'error'), 260);
   const accion = acepta ? 'Aceptaste' : 'Rechazaste';
   if (res.acierto) {
-    setDialogo('<strong>Decisión correcta.</strong>\n' + accion + ' a ' + actual.nombre + '. Reputación +1.' + (res.racha >= 2 ? ' Racha x' + Math.min(res.racha, 5) + '.' : '') + avisoComunicado(res), 'ok');
+    setDialogo('<strong>Decisión correcta.</strong>\n' + accion + ' a ' + actual.nombre + '. Reputación +1.' + (res.racha >= 2 ? ' Racha x' + Math.min(res.racha, 5) + '.' : '') + avisoHistoria(res) + avisoComunicado(res), 'ok');
   } else {
-    setDialogo('<strong>Te equivocaste.</strong>\n' + accion + ' a ' + actual.nombre + '. ' + res.motivo + '\nReputación -3.' + avisoComunicado(res), 'bad');
+    setDialogo('<strong>Te equivocaste.</strong>\n' + accion + ' a ' + actual.nombre + '. ' + res.motivo + '\nReputación -3.' + avisoHistoria(res) + avisoComunicado(res), 'bad');
   }
   partida.actual = null;
   renderHud(); renderAcciones();
@@ -1938,7 +2028,7 @@ function iniciarVistaEscritorio() {
   const cartel = dialogo(650, 432, 'e_cartel', true, 41);
   const cartelTxt = h('div', 'cartel-txt', px(230, 115, 335, 172), cartel);
   const cAceptar = boton(cartel, px(222, 282, 205, 70), 'e_b_aceptar');
-  let finPendiente = null, comunicadoPendiente = null;
+  let finPendiente = null, comunicadoPendiente = null, historiaPendiente = null;
 
   function animarSello(aceptado, alTerminar) {
     const W = raiz.clientWidth, H = raiz.clientHeight;
@@ -1995,6 +2085,7 @@ function iniciarVistaEscritorio() {
       Sonido.efecto(res.acierto ? 'acierto' : 'error');
       if (res.fin) finPendiente = res.fin;
       comunicadoPendiente = res.comunicado || null;
+      historiaPendiente = res.historia || null;
     });
   }
   function tiempoAgotado() {
@@ -2005,6 +2096,7 @@ function iniciarVistaEscritorio() {
     limpiarMesa(); cerrarLibro(); limpiarVentanilla(); bDocumentos.hidden = true;
     cartelTxt.textContent = '¡Se acabó el tiempo!\nEl ingresante se retiró.\nReputación: ' + res.reputacion;
     comunicadoPendiente = res.comunicado || null;
+    historiaPendiente = res.historia || null;
     cartel.hidden = false;
     Sonido.efecto('error');
     if (res.fin) finPendiente = res.fin;
@@ -2023,6 +2115,7 @@ function iniciarVistaEscritorio() {
   }
   cAceptar.addEventListener('click', () => {
     cartel.hidden = true;
+    if (historiaPendiente) { const t = historiaPendiente; historiaPendiente = null; return mensajeSimple(t, () => cAceptar.click()); }
     if (comunicadoPendiente && !finPendiente) { const r = comunicadoPendiente; comunicadoPendiente = null; mostrarComunicado(r); }
     if (finPendiente) {
       const resultado = finPendiente; finPendiente = null;
@@ -2119,7 +2212,7 @@ function iniciarVistaEscritorio() {
     limpiarMesa(); cerrarLibro(); limpiarVentanilla(); ocultarGlobos();
     bDocumentos.hidden = true; 
     [decision, cartel, anuncio].forEach(d => { d.hidden = true; });
-    finPendiente = null; comunicadoPendiente = null;
+    finPendiente = null; comunicadoPendiente = null; historiaPendiente = null;
     mostrarRestantes();
     mostrarPantalla(juego);
   }
