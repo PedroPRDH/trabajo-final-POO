@@ -98,6 +98,9 @@ class Lienzo:
             cep = self.ruido_x
             rayas = (self.rn.fino() > 0.985) * 0.5
             return 0.10 * (cep - .5) + 0.08 * (g - .5), 1 + 0.30 * (cep - .5) + 0.16 * (g - .5) + rayas * 0.6, 0.85, 26
+        if mat == 'malla':
+            anillo = np.sin(xx * 1.9) * np.sin(yy * 1.9 + (np.floor(xx / 1.65) % 2) * 1.6)
+            return 0.30 * anillo + 0.04 * (g - .5), 1 + 0.22 * anillo, 0.55, 18
         if mat == 'piel':
             return 0.03 * (g - .5), 1 + 0.07 * (g - .5), 0.10, 8
         if mat == 'pelo':
@@ -133,7 +136,7 @@ class Lienzo:
             self.ao[sh & ~mask & self.alpha] *= 0.62
         m = mask
         ul = np.zeros_like(mask); ul[1:, 1:] = mask[:-1, :-1]
-        self.rim[m] = (mask & ~ul)[m] * 0.30
+        self.rim[m] = (mask & ~ul)[m] * 0.45
         self.alb[m] = np.clip(color * fcol[..., None], 0, 255)[m]
         self.nx[m], self.ny[m], self.nz[m] = (nx / nrm)[m], (ny / nrm)[m], (nz / nrm)[m]
         self.esp[m] = esp * brillo; self.bri[m] = bri
@@ -180,11 +183,11 @@ class Lienzo:
         dif = np.clip((n * LUZ).sum(-1), 0, 1)
         esp = np.clip((n * MEDIO).sum(-1), 0, 1) ** self.bri * self.esp
         sombra_total = self.ao
-        base = 0.30 + 0.80 * dif + self.rim
+        base = 0.26 + 0.90 * dif + self.rim
         v = base * sombra_total
         # cuantización en tonos con umbral ruidoso (pintura de pixel, no degradé)
-        K = 5.0
-        umbral = (self.rn.fino() - 0.5) * 0.55
+        K = 6.0
+        umbral = (self.rn.fino() - 0.5) * 0.32
         vq = np.clip(np.floor(v * K + 0.5 + umbral) / K, 0.10, 1.12)
         frio = np.array([0.88, 0.82, 1.06])      # las sombras se enfrían
         calido = np.array([1.06, 1.03, 0.94])    # las luces se calientan
@@ -221,7 +224,7 @@ class Lienzo:
         out[contorno, 3] = 255
         return out
 
-    def imagen(self, caja=None, esc=ESC, grano=3.0):
+    def imagen(self, caja=None, esc=ESC, grano=1.8):
         out = self.render()
         im = Image.fromarray(out.astype('uint8'), 'RGBA')
         x0, y0, x1, y1 = caja or (0, 0, W, H)
@@ -230,7 +233,7 @@ class Lienzo:
         a = np.array(im).astype(float)
         rng = np.random.default_rng(self.sem + 7)
         a[..., :3] += rng.normal(0, grano, a.shape[:2])[..., None] + rng.normal(0, grano * 0.5, a[..., :3].shape)
-        rgb = Image.fromarray(np.clip(a[..., :3], 0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.55))
+        rgb = Image.fromarray(np.clip(a[..., :3], 0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.28))
         al = Image.fromarray(a[..., 3].astype('uint8')).filter(ImageFilter.GaussianBlur(0.7))
         al = al.point(lambda v: 0 if v < 70 else min(255, int((v - 70) * 1.9)))
         im = rgb.convert('RGBA'); im.putalpha(al)
@@ -251,9 +254,9 @@ def cuerpo_humano(l, piel, ropa_pierna, bota, y_hombro=42, ancho=18):
         l.rect(int(x - 10), 121, int(x + 10), 124, mez(bota, (0, 0, 0), 0.55), mat='cuero', perfil='bisel')
 
 
-def brazo(l, lado, hombro, codo, mano, r0, r1, manga, piel=None, puno=None, r_mano=5.2):
-    l.capsula(hombro[0], hombro[1], codo[0], codo[1], r0, (r0 + r1) / 2, manga)
-    l.capsula(codo[0], codo[1], mano[0], mano[1], (r0 + r1) / 2, r1, manga)
+def brazo(l, lado, hombro, codo, mano, r0, r1, manga, piel=None, puno=None, r_mano=5.2, mat='tela'):
+    l.capsula(hombro[0], hombro[1], codo[0], codo[1], r0, (r0 + r1) / 2, manga, mat=mat)
+    l.capsula(codo[0], codo[1], mano[0], mano[1], (r0 + r1) / 2, r1, manga, mat=mat)
     if puno is not None:
         l.capsula(mano[0] - (mano[0] - codo[0]) * .22, mano[1] - (mano[1] - codo[1]) * .22, mano[0], mano[1] - 1, r1 + 0.6, r1 + 0.6, puno, mat='cuero')
     if piel is not None:
@@ -488,14 +491,16 @@ def personaje_aleatorio(semilla):
     atuendo = r.choice(['tunica', 'armadura', 'chaleco', 'abrigo', 'overol', 'capa'])
     manga = ropa if atuendo not in ('chaleco', 'overol') else ropa2
     for sg in (-1, 1):
-        brazo(l, sg, (CX + sg * (ancho + 1), 47), (CX + sg * (ancho + 4), 64), (CX + sg * (ancho + 3), 80), 6.3 if complex_ != 'delgado' else 5.4, 5.2, manga, piel=piel, puno=cuero if atuendo != 'overol' else None)
+        brazo(l, sg, (CX + sg * (ancho + 1), 47), (CX + sg * (ancho + 4), 64), (CX + sg * (ancho + 3), 80), 6.3 if complex_ != 'delgado' else 5.4, 5.2, manga, piel=piel, puno=cuero if atuendo != 'overol' else None, mat='malla' if atuendo == 'armadura' else 'tela')
     A, y1 = ancho, 44
     if atuendo == 'armadura':
         met = hexa(r.choice(['8a929e', '9a8a6a', '7a8aa0']))
         l.poly([(CX - A, y1), (CX + A, y1), (CX + A - 2, 84), (CX - A + 2, 84)], met, mat='metal', R=10)
         for yy in (56, 68):
             l.linea([(CX - A + 2, yy), (CX + A - 2, yy)], mez(met, (0, 0, 0), .55), 1)
-        l.luz(CX, 62, 3.6, CIAN) if r.random() < .6 else l.elipse(CX, 62, 3, 3, oro, mat='metal', R=2)
+        l.luz(CX, 62, 4.6, CIAN) if r.random() < .7 else l.elipse(CX, 62, 3, 3, oro, mat='metal', R=2)
+        if r.random() < .75:
+            for sg in (-1, 1): l.linea([(CX + sg * (A - 5), 50), (CX + sg * (A - 7), 74)], CIAN, 2, emis=CIAN * .9)
         for sg in (-1, 1):
             l.elipse(CX + sg * (A + 2), 48, 8, 6, mez(met, (255, 255, 255), .12), mat='metal', R=5)
             for k in (-3, 3): l.elipse(CX + sg * (A + 2) + k, 48, .9, .9, mez(met, (0, 0, 0), .6), sombra=False)
@@ -625,6 +630,7 @@ def personaje_aleatorio(semilla):
 
 # =========================================================================== exportación
 CAJA_CARNET = (CX - 19, 0, CX + 19, 46)
+CAJA_BUSTO = (CX - 46, 0, CX + 46, 100)   # encuadre de los originales: de la cabeza a los muslos
 
 
 def a_altura(im, alto):
@@ -639,7 +645,7 @@ def generar(hoja=False, escribir=True):
     out = []
     for i, (nombre, fn) in enumerate(PERSONAJES.items(), 1):
         l = fn()
-        cuerpo = a_altura(l.imagen(), 380)
+        cuerpo = a_altura(l.imagen(CAJA_BUSTO), 380)
         carnet = a_altura(l.imagen(CAJA_CARNET), 170)
         if escribir:
             cuerpo.save(DESTINO / f'ing_{nombre}.webp', 'WEBP', quality=92, method=6)
@@ -662,6 +668,6 @@ if __name__ == '__main__':
     if '--azar' in sys.argv:
         n = int(sys.argv[sys.argv.index('--azar') + 1])
         ls = [personaje_aleatorio(100 + i) for i in range(n)]
-        guardar_hoja([a_altura(l.imagen(), 380) for l in ls], [a_altura(l.imagen(CAJA_CARNET), 170) for l in ls], '/tmp/claude-0/hoja_azar.png')
+        guardar_hoja([a_altura(l.imagen(CAJA_BUSTO), 380) for l in ls], [a_altura(l.imagen(CAJA_CARNET), 170) for l in ls], '/tmp/claude-0/hoja_azar.png')
     else:
         generar('--hoja' in sys.argv, escribir='--probar' not in sys.argv)
