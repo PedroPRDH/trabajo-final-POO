@@ -142,7 +142,42 @@ body { background: radial-gradient(120% 60% at 50% 0%, #2c1b13 0%, var(--wood) 6
 .etiqueta { position: absolute; left: 10px; top: 10px; background: #120906; border: 2px solid var(--copper); padding: 2px 8px; font-size: 19px; }
 @keyframes entra { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes golpe { from { transform: scale(2.2); opacity: 0; } to { transform: none; opacity: .95; } }
-@media (prefers-reduced-motion: reduce) { .sprite.entra, .sello-anim { animation: none; } }
+@keyframes respira { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes sale-ok { to { transform: translateX(80px); opacity: 0; } }
+@keyframes sale-mal { to { transform: translateX(-80px) rotate(-3deg); opacity: 0; } }
+@keyframes sacude { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+@keyframes destello { from { opacity: .5; } to { opacity: 0; } }
+@keyframes flota { from { transform: translate(-50%, 0) scale(.8); opacity: 1; } 20% { transform: translate(-50%, -12px) scale(1.15); } to { transform: translate(-50%, -90px) scale(1); opacity: 0; } }
+@keyframes aparece { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pulso { 50% { opacity: .45; } }
+@keyframes pop { from { transform: scale(.88); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes popc { from { transform: translate(-50%, -50%) scale(.9); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+@keyframes cae { from { opacity: 0; transform: translateY(-16px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes surge { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.sprite { transform-origin: 50% 100%; animation: respira 3.4s ease-in-out infinite; }
+.sprite.entra { animation: entra .45s ease-out, respira 3.4s .45s ease-in-out infinite; }
+.sprite.sale-ok { animation: sale-ok .45s ease-in forwards; }
+.sprite.sale-mal { animation: sale-mal .45s ease-in forwards; }
+.ventanilla { position: relative; }
+.sacude { animation: sacude .45s ease-in-out; }
+.destello { position: fixed; inset: 0; z-index: 90; pointer-events: none; animation: destello .55s ease-out forwards; }
+.destello.ok { background: radial-gradient(circle, transparent 35%, rgba(70, 220, 120, .65)); }
+.destello.mal { background: radial-gradient(circle, transparent 30%, rgba(235, 70, 55, .75)); }
+.flota { position: absolute; left: 50%; top: 35%; z-index: 80; pointer-events: none; font-family: var(--f-display, 'Press Start 2P', monospace); font-size: 20px; text-shadow: 0 3px 0 #000, 0 0 12px currentColor; animation: flota 1.1s ease-out forwards; white-space: nowrap; }
+.flota.ok { color: #6df09a; } .flota.mal { color: #ff6a58; }
+.dialogo { animation: aparece .25s ease-out; }
+.modal .caja { animation: pop .22s ease-out; }
+.tbarra i.poco, #esc .tb i.poco { animation: pulso .6s ease-in-out infinite; }
+.btn:not(:disabled):hover { filter: brightness(1.12); }
+#esc .bt:not(:disabled):active { transform: scale(.97); }
+#esc .dlg { animation: popc .22s ease-out; }
+#esc .pan.doc-nuevo { animation: cae .3s ease-out backwards; }
+#esc .npc-entra { animation: surge .4s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .sprite, .sprite.entra, .sello-anim, .dialogo, .modal .caja, .sacude, .flota, .destello,
+  .tbarra i.poco, #esc .tb i.poco, #esc .dlg, #esc .pan.doc-nuevo, #esc .npc-entra { animation: none !important; }
+  .sprite.sale-ok, .sprite.sale-mal { animation: none !important; opacity: 0; }
+}
 
 .dialogo { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 12; margin-top: 12px; min-height: 76px; max-height: 128px; overflow-y: auto; background: #120906; border: 3px solid var(--copper); padding: 8px 14px; white-space: pre-line; line-height: 1.1; }
 .dialogo .insp { color: var(--glow); }
@@ -1430,6 +1465,51 @@ const Sonido = (() => {
   return { efecto, iniciarMusica, detenerMusica, alternar, get activo() { return activo; } };
 })();
 
+/* ---- Animaciones e interacción (compartidas) ---- */
+const REDUCIDO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function destello(ok) {
+  if (REDUCIDO) return;
+  const d = document.createElement('div');
+  d.className = 'destello ' + (ok ? 'ok' : 'mal');
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 650);
+}
+function sacudir(el) {
+  if (REDUCIDO || !el) return;
+  el.classList.remove('sacude'); void el.offsetWidth; el.classList.add('sacude');
+  setTimeout(() => el.classList.remove('sacude'), 500);
+}
+function flotar(padre, texto, ok, estilo) {
+  if (!padre) return;
+  const f = document.createElement('div');
+  f.className = 'flota ' + (ok ? 'ok' : 'mal');
+  f.textContent = texto;
+  if (estilo) Object.assign(f.style, estilo);
+  padre.appendChild(f);
+  setTimeout(() => f.remove(), 1200);
+}
+function textoDelta(dp, res) {
+  const partes = [];
+  if (dp) partes.push((dp > 0 ? '+' : '') + dp);
+  if (res && res.acierto === false) partes.push('REP -3');
+  return partes.join('  ');
+}
+/* Escribe el texto letra por letra; un clic lo completa. */
+const _escritores = new WeakMap();
+function escribir(el, texto, vel) {
+  clearInterval(_escritores.get(el));
+  if (REDUCIDO) { el.textContent = texto; return; }
+  let i = 0;
+  el.textContent = '';
+  const t = setInterval(() => {
+    i += 2;
+    el.textContent = texto.slice(0, i);
+    if (i >= texto.length) { clearInterval(t); el.textContent = texto; }
+  }, vel || 22);
+  _escritores.set(el, t);
+  el.onclick = () => { clearInterval(t); el.textContent = texto; };
+}
+
 function iniciarVistaMovil() {
 /* ======================= VISTA ======================= */
 const $ = id => document.getElementById(id);
@@ -1442,6 +1522,8 @@ let K = 1;          // escala de la mesa: los documentos se diseñan en px de la
 let libroAbierto = false;
 
 function show(el, on) { el.hidden = !on; }
+
+
 
 /* ---- Mesa: objetos arrastrables que se pueden superponer ---- */
 function escalaMesa() { K = Math.min(1, (desk.clientWidth - 12) / 420); return K; }
@@ -1692,6 +1774,7 @@ function tiempoAgotado() {
   const res = partida.agotarTiempo();
   show($('m-sello'), false);
   if (!res) return;
+  destello(false); sacudir($('ventanilla'));
   pararTiempo();
   limpiarDocumentos();
   Sonido.efecto('error');
@@ -1737,12 +1820,18 @@ $('d-cancelar').onclick = () => { partida.cancelarDecision(); show($('m-sello'),
 
 function decidir(acepta) {
   const actual = partida.actual;
+  const antesPts = partida.stats.puntaje;
   const res = partida.decidir(acepta);
   show($('m-sello'), false);
   if (!res) return;
   pararTiempo();
   limpiarDocumentos();
   const v = $('ventanilla');
+  const spr = v.querySelector('.sprite');
+  if (spr) { spr.classList.remove('entra'); spr.classList.add(res.acierto ? 'sale-ok' : 'sale-mal'); }
+  destello(res.acierto);
+  if (!res.acierto) { sacudir(v); if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} } }
+  flotar(v, textoDelta(partida.stats.puntaje - antesPts, res) || (res.acierto ? '¡BIEN!' : 'REP -3'), res.acierto);
   v.insertAdjacentHTML('beforeend', '<img class="sello-anim" src="img/' + (acepta ? 'sello_verde' : 'sello_rojo') + '.webp" alt="' + (acepta ? 'Aceptado' : 'Rechazado') + '">');
   Sonido.efecto('sello');
   setTimeout(() => Sonido.efecto(res.acierto ? 'acierto' : 'error'), 260);
@@ -1828,7 +1917,7 @@ function iniciarVistaEscritorio() {
   }
   // Panel centrado de tamaño fijo, como los JDialog de Java.
   function dialogo(w, hh, fondo, pix, z) {
-    const d = h('div', 'pan' + (pix ? ' pix' : ''), { width: w + 'px', height: hh + 'px', left: '50%', top: '50%',
+    const d = h('div', 'pan dlg' + (pix ? ' pix' : ''), { width: w + 'px', height: hh + 'px', left: '50%', top: '50%',
       transform: 'translate(-50%, -50%)', zIndex: z || 40, backgroundImage: fondo ? url(fondo) : 'none' }, raiz);
     d.hidden = true;
     return d;
@@ -2041,7 +2130,10 @@ function iniciarVistaEscritorio() {
       if (ancho > 0 && real > ancho + 1) t.style.fontSize = Math.max(10, Math.floor(22 * ancho / real)) + 'px';
     });
   }
-  function agregarAMesa(el) { el.style.zIndex = zAbajo--; mesa.appendChild(el); ajustar(el); }
+  function agregarAMesa(el) {
+    el.style.zIndex = zAbajo--; mesa.appendChild(el); ajustar(el);
+    el.classList.add('doc-nuevo'); setTimeout(() => el.classList.remove('doc-nuevo'), 500);
+  }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mesa.querySelectorAll('.pan').forEach(ajustar));
 
   function crearDocumento(doc, x, y) {
@@ -2081,7 +2173,10 @@ function iniciarVistaEscritorio() {
   function alternarLibro() { if (libroEl) cerrarLibro(); else abrirLibro(); Sonido.efecto('libro'); }
 
   /* ---------- Ventanilla ---------- */
-  function mostrarIngresante() { imgNpc.src = IMG(partida.actual.imagen.replace('.webp', '')); imgNpc.hidden = false; }
+  function mostrarIngresante() {
+    imgNpc.src = IMG(partida.actual.imagen.replace('.webp', '')); imgNpc.hidden = false;
+    imgNpc.classList.remove('npc-entra'); void imgNpc.offsetWidth; imgNpc.classList.add('npc-entra');
+  }
   function limpiarVentanilla() { imgNpc.hidden = true; imgNpc.removeAttribute('src'); }
 
   /* ---------- Interrogatorio: dos globos de diálogo que quedan abiertos hasta cerrarlos (✕ o Escape) ---------- */
@@ -2099,8 +2194,13 @@ function iniciarVistaEscritorio() {
   const globoJugador = globo({ left: pct(0.20), top: pct(0.30) });
   function mostrarInterrogatorio(texto) {
     const partes = texto.split('\n');
-    globoJugador._t.textContent = partes[0];
-    if (partes.length >= 2) { globoNpc._t.textContent = partes.slice(1).join(' '); globoNpc.hidden = false; } else globoNpc.hidden = true;
+    escribir(globoJugador._t, partes[0], 16);
+    if (partes.length >= 2) {
+      const resp = partes.slice(1).join(' ');
+      escribir(globoNpc._t, '', 1);
+      globoNpc.hidden = false;
+      setTimeout(() => { if (!globoNpc.hidden) escribir(globoNpc._t, resp, 20); }, REDUCIDO ? 0 : Math.min(900, partes[0].length * 16 + 150));
+    } else globoNpc.hidden = true;
     globoJugador.hidden = false;
   }
   function ocultarGlobos() { globoNpc.hidden = true; globoJugador.hidden = true; }
@@ -2160,8 +2260,12 @@ function iniciarVistaEscritorio() {
     pararTiempo();
     decision.hidden = true;
     animarSello(acepta, () => {
+      const antesPts = partida.stats.puntaje;
       const res = partida.decidir(acepta);
       if (!res) return;
+      destello(res.acierto);
+      if (!res.acierto) sacudir(juego);
+      flotar(raiz, textoDelta(partida.stats.puntaje - antesPts, res) || (res.acierto ? '¡BIEN!' : 'REP -3'), res.acierto, { top: '30%', fontSize: '34px' });
       // actualizarVeredicto
       limpiarMesa(); cerrarLibro(); limpiarVentanilla(); ocultarGlobos(); bDocumentos.hidden = true;
       const msg = res.acierto
@@ -2179,6 +2283,7 @@ function iniciarVistaEscritorio() {
     const res = partida.agotarTiempo();
     if (!res) return;
     pararTiempo();
+    destello(false); sacudir(juego);
     decision.hidden = true; anuncio.hidden = true; ocultarGlobos();
     limpiarMesa(); cerrarLibro(); limpiarVentanilla(); bDocumentos.hidden = true;
     cartelTxt.textContent = '¡Se acabó el tiempo!\nEl ingresante se retiró.\nReputación: ' + res.reputacion;
