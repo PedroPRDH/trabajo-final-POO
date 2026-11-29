@@ -468,50 +468,158 @@ PERSONAJES = {
 
 # =========================================================================== generador por semilla
 def personaje_aleatorio(semilla):
-    """Combina especie, atuendo, cabeza, accesorio y paleta de forma reproducible."""
+    """Combina especie, complexión, atuendo, peinado, vello facial, sombrero, accesorios y paleta de forma
+    reproducible. Las decisiones son independientes, así que 8 semillas casi nunca se parecen."""
     import random
     r = random.Random(semilla)
     l = Lienzo(semilla)
-    pieles = ['c98e5e', 'd8a07a', 'a8764a', 'e8bd9a', '7d5535', '3fb89a', '8fb6d8', 'b86fa0']
-    ropas = ['35507e', '5f9a5a', '6c3fb0', '8a2f2f', '2f6b6b', '6b5a3a', '444b5a']
-    piel, ropa = hexa(r.choice(pieles)), hexa(r.choice(ropas))
-    oro, cuero = hexa(r.choice(['e6b84a', 'd9b44a', 'c9783b'])), hexa(r.choice(['6a4128', '7a4a28', '5a3a24']))
-    cuerpo_humano(l, piel, mez(ropa, (0, 0, 0), .25), hexa('4a2e1c'))
-    ancho = r.choice([15, 17, 19])
-    for s in (-1, 1):
-        brazo(l, s, (CX + s * (ancho + 1), 47), (CX + s * (ancho + 4), 64), (CX + s * (ancho + 3), 80), 6.3, 5.2, ropa, piel=piel, puno=cuero)
-    if r.random() < 0.5:   # armadura
-        l.poly([(CX - ancho, 44), (CX + ancho, 44), (CX + ancho - 2, 84), (CX - ancho + 2, 84)], hexa('8a929e'), mat='metal', R=10, brillo=1)
-        l.luz(CX, 62, 4, CIAN)
-        for s in (-1, 1):
-            l.elipse(CX + s * (ancho + 2), 48, 8, 6, hexa('9aa3b0'), mat='metal', R=5)
-    else:                   # túnica / chaqueta
-        l.poly([(CX - ancho, 44), (CX + ancho, 44), (CX + ancho + 2, 96), (CX - ancho - 2, 96)], ropa, R=11)
-        l.rect(CX - ancho - 2, 78, CX + ancho + 2, 84, cuero, mat='cuero', perfil='bisel')
-        l.rect(CX - 3, 78, CX + 3, 84, oro, mat='metal', perfil='bisel')
-    cabeza_humana(l, piel, ojos=r.choice([(96, 62, 36), (60, 120, 90), (70, 110, 170)]))
-    forma = r.choice(['capucha', 'gorro', 'casco', 'pelo'])
+    especie = r.choices(['humano', 'verde', 'azul', 'violeta', 'rojizo'], [6, 1.3, 1.3, 1.1, 1.1])[0]
+    pieles = {'humano': ['c98e5e', 'd8a07a', 'a8764a', 'e8bd9a', '7d5535', '5e3d28'], 'verde': ['4fa88a', '6fb06a'],
+              'azul': ['6f9bc8', '8fb6d8'], 'violeta': ['9a6fb8', 'b86fa0'], 'rojizo': ['c0604a', 'b0503c']}
+    piel = hexa(r.choice(pieles[especie]))
+    ropa = hexa(r.choice(['35507e', '5f9a5a', '6c3fb0', '8a2f2f', '2f6b6b', '6b5a3a', '444b5a', 'b0702f', '7a2f5a', '3f6aa0']))
+    ropa2 = hexa(r.choice(['d8c9a0', '2a2a33', '8a929e', 'c9783b', '4a5a3a', 'a8a090']))
+    oro = hexa(r.choice(['e6b84a', 'd9b44a', 'c9783b', 'b8c0cc']))
+    cuero = hexa(r.choice(['6a4128', '7a4a28', '5a3a24', '3a2a20']))
+    complex_ = r.choice(['delgado', 'normal', 'normal', 'corpulento'])
+    ancho = {'delgado': 13.5, 'normal': 16.5, 'corpulento': 20}[complex_]
+    pierna = mez(ropa2 if r.random() < .4 else ropa, (0, 0, 0), .3)
+    cuerpo_humano(l, piel, pierna, hexa(r.choice(['4a2e1c', '2a2a30', '5a3a24'])))
+    atuendo = r.choice(['tunica', 'armadura', 'chaleco', 'abrigo', 'overol', 'capa'])
+    manga = ropa if atuendo not in ('chaleco', 'overol') else ropa2
+    for sg in (-1, 1):
+        brazo(l, sg, (CX + sg * (ancho + 1), 47), (CX + sg * (ancho + 4), 64), (CX + sg * (ancho + 3), 80), 6.3 if complex_ != 'delgado' else 5.4, 5.2, manga, piel=piel, puno=cuero if atuendo != 'overol' else None)
+    A, y1 = ancho, 44
+    if atuendo == 'armadura':
+        met = hexa(r.choice(['8a929e', '9a8a6a', '7a8aa0']))
+        l.poly([(CX - A, y1), (CX + A, y1), (CX + A - 2, 84), (CX - A + 2, 84)], met, mat='metal', R=10)
+        for yy in (56, 68):
+            l.linea([(CX - A + 2, yy), (CX + A - 2, yy)], mez(met, (0, 0, 0), .55), 1)
+        l.luz(CX, 62, 3.6, CIAN) if r.random() < .6 else l.elipse(CX, 62, 3, 3, oro, mat='metal', R=2)
+        for sg in (-1, 1):
+            l.elipse(CX + sg * (A + 2), 48, 8, 6, mez(met, (255, 255, 255), .12), mat='metal', R=5)
+            for k in (-3, 3): l.elipse(CX + sg * (A + 2) + k, 48, .9, .9, mez(met, (0, 0, 0), .6), sombra=False)
+        l.rect(CX - A, 80, CX + A, 86, cuero, mat='cuero', perfil='bisel'); l.rect(CX - 3, 80, CX + 3, 86, oro, mat='metal', perfil='bisel')
+    elif atuendo == 'chaleco':
+        l.poly([(CX - A, y1), (CX + A, y1), (CX + A + 1, 90), (CX - A - 1, 90)], ropa2, R=10)
+        l.poly([(CX - A, y1), (CX - 3, y1), (CX - 6, 90), (CX - A - 1, 90)], ropa, R=7)
+        l.poly([(CX + A, y1), (CX + 3, y1), (CX + 6, 90), (CX + A + 1, 90)], ropa, R=7)
+        for yy in (60, 70, 80): l.elipse(CX, yy, 1.3, 1.3, oro, mat='metal', R=1.2, sombra=False)
+        l.rect(CX + 5, 66, CX + 12, 74, mez(ropa, (0, 0, 0), .2), r=1, perfil='bisel', R=2)
+    elif atuendo == 'abrigo':
+        l.poly([(CX - A, y1), (CX + A, y1), (CX + A + 4, 105), (CX - A - 4, 105)], ropa, R=11)
+        l.rect(CX - 1, 50, CX + 1, 105, mez(ropa, (0, 0, 0), .5), perfil='bisel', R=1)
+        for yy in (60, 72, 84, 96): l.elipse(CX + 4, yy, 1.4, 1.4, oro, mat='metal', R=1.2, sombra=False)
+        l.poly([(CX - A, y1), (CX - 3, y1), (CX, 56), (CX - 8, 60)], mez(ropa, (255, 255, 255), .15), R=4)
+        l.poly([(CX + A, y1), (CX + 3, y1), (CX, 56), (CX + 8, 60)], mez(ropa, (255, 255, 255), .15), R=4)
+        l.rect(CX - A - 3, 80, CX + A + 3, 85, cuero, mat='cuero', perfil='bisel')
+    elif atuendo == 'overol':
+        l.poly([(CX - A, y1), (CX + A, y1), (CX + A + 1, 92), (CX - A - 1, 92)], ropa2, R=9)
+        l.rect(CX - A + 2, 58, CX + A - 2, 92, ropa, r=2, R=7)
+        for sg in (-1, 1):
+            l.rect(CX + sg * 9 - 2, y1, CX + sg * 9 + 2, 60, ropa, perfil='bisel', R=2)
+            l.elipse(CX + sg * 9, 60, 1.4, 1.4, oro, mat='metal', R=1.2, sombra=False)
+        l.rect(CX - 7, 70, CX + 7, 80, mez(ropa, (0, 0, 0), .2), r=1, perfil='bisel', R=2)
+        for k in range(3): l.linea([(CX - A + 2, 62 + k * 10), (CX + A - 2, 62 + k * 10)], hexa('e8e0b0') if r.random() < .5 else oro, 1)
+    elif atuendo == 'capa':
+        capa = mez(ropa, (0, 0, 0), .1)
+        l.poly([(CX - A - 6, 46), (CX + A + 6, 46), (CX + A + 12, 110), (CX - A - 12, 110)], capa, R=12)
+        l.poly([(CX - A, y1), (CX + A, y1), (CX + A - 1, 82), (CX - A + 1, 82)], ropa2, R=8)
+        l.rect(CX - A - 6, 44, CX + A + 6, 49, oro, mat='metal', perfil='bisel')
+        l.elipse(CX, 50, 3, 3, hexa('5ee2ff'), mat='cristal', R=2, emis=CIAN, sombra=False)
+    else:  # túnica
+        l.poly([(CX - A, y1), (CX + A, y1), (CX + A + 2, 98), (CX - A - 2, 98)], ropa, R=11)
+        l.rect(CX - A - 2, 78, CX + A + 2, 84, cuero, mat='cuero', perfil='bisel'); l.rect(CX - 3, 78, CX + 3, 84, oro, mat='metal', perfil='bisel')
+        l.rect(CX - A - 2, 96, CX + A + 2, 100, ropa2, perfil='bisel', R=2)
+        for k in range(2): l.linea([(CX - 10 + k * 20, 50), (CX - 9 + k * 18, 76)], mez(ropa, (0, 0, 0), .4), 1)
+    # cabeza
+    ojos = r.choice([(96, 62, 36), (60, 120, 90), (70, 110, 170), (150, 100, 40), (200, 60, 60)])
+    cabeza_humana(l, piel, ojos=ojos)
+    # rasgos de especie
+    if especie in ('verde', 'rojizo'):
+        for sg in (-1, 1): l.poly([(CX + sg * 5, 33), (CX + sg * 6.5, 33), (CX + sg * 5.5, 37)], hexa('efe6d0'), mat='cuero', R=1)
+    if especie == 'azul':
+        for sg in (-1, 1): l.capsula(CX + sg * 6, 17, CX + sg * 9, 7, 1.2, .9, piel); l.elipse(CX + sg * 9, 6.5, 1.8, 1.8, CIAN, mat='cristal', R=1, emis=CIAN, sombra=False)
+    if especie == 'violeta':
+        l.elipse(CX, 17.5, 2.2, 2.2, CIAN, mat='cristal', R=1.2, emis=CIAN, sombra=False)
+    # vello facial
+    pelo_c = hexa(r.choice(['3a2418', '7a5232', 'b8864a', 'd8d0c0', '1c1612', '9a3a20']))
+    vello = r.choice(['ninguno', 'ninguno', 'barba', 'bigote', 'perilla', 'patillas'])
+    if vello == 'barba':
+        l.poly([(CX - 11, 29), (CX - 8, 29), (CX - 5, 36), (CX + 5, 36), (CX + 8, 29), (CX + 11, 29), (CX + 10, 40), (CX, 45), (CX - 10, 40)], pelo_c, mat='pelo', R=5)
+        l.pintar(l.m_rect(CX - 3, 36, CX + 3, 38), mez(pelo_c, (110, 30, 30), .55))
+    elif vello == 'bigote':
+        l.poly([(CX - 7, 34), (CX, 33), (CX + 7, 34), (CX + 5, 37), (CX, 35), (CX - 5, 37)], pelo_c, mat='pelo', R=2)
+    elif vello == 'perilla':
+        l.poly([(CX - 3, 36), (CX + 3, 36), (CX + 2, 43), (CX, 45), (CX - 2, 43)], pelo_c, mat='pelo', R=3)
+    elif vello == 'patillas':
+        for sg in (-1, 1): l.rect(CX + sg * 11 - 1, 24, CX + sg * 11 + 1, 36, pelo_c, mat='pelo', perfil='bisel')
+    # cabello / sombrero
+    forma = r.choice(['capucha', 'gorro', 'casco', 'corto', 'largo', 'calvo', 'mohicano', 'sombrero', 'gorra', 'turbante', 'pañuelo'])
     if forma == 'capucha':
-        c = hexa(r.choice(['6b5a3a', '4a2a8a', '2f4a6b']))
+        c = hexa(r.choice(['6b5a3a', '4a2a8a', '2f4a6b', '3a3a44']))
         l.poly([(CX - 18, 46), (CX - 16, 20), (CX - 8, 6), (CX + 8, 6), (CX + 16, 20), (CX + 18, 46), (CX + 9, 36), (CX - 9, 36)], c, R=9)
         l.elipse(CX, 28, 10.5, 13, hexa('0d0818'), R=8, sombra=False)
-        l.elipse(CX - 4.5, 29, 2.4, 1.5, CIAN, mat='cristal', R=1.2, emis=CIAN, sombra=False); l.elipse(CX + 4.5, 29, 2.4, 1.5, CIAN, mat='cristal', R=1.2, emis=CIAN, sombra=False)
+        for sg in (-1, 1): l.elipse(CX + sg * 4.5, 29, 2.4, 1.5, CIAN, mat='cristal', R=1.2, emis=CIAN, sombra=False)
     elif forma == 'gorro':
-        c = hexa(r.choice(['d2552b', '2f6b6b', '8a2f2f']))
+        c = hexa(r.choice(['d2552b', '2f6b6b', '8a2f2f', '3f6aa0']))
         l.poly([(CX - 14, 22), (CX - 13, 10), (CX, 4), (CX + 13, 10), (CX + 14, 22), (CX + 11, 16), (CX - 11, 16)], c, R=7)
+        l.rect(CX - 14, 14, CX + 14, 19, mez(c, (255, 255, 255), .18), perfil='bisel', R=2)
     elif forma == 'casco':
-        l.poly([(CX - 14, 24), (CX - 12, 10), (CX, 5), (CX + 12, 10), (CX + 14, 24), (CX + 11, 17), (CX - 11, 17)], hexa('8a929e'), mat='metal', R=7)
-        l.luz(CX, 14, 2.4)
-    else:
-        c = hexa(r.choice(['3a2418', '7a5232', 'b8864a', 'd8d0c0']))
-        l.poly([(CX - 13, 24), (CX - 12, 10), (CX, 4), (CX + 12, 10), (CX + 13, 24), (CX + 10, 15), (CX - 10, 15)], c, mat='pelo', R=6)
-    acc = r.choice(['baston', 'bolso', 'nada'])
+        met = hexa(r.choice(['8a929e', 'c9b040', '9a8a6a']))
+        l.poly([(CX - 14, 24), (CX - 12, 10), (CX, 5), (CX + 12, 10), (CX + 14, 24), (CX + 11, 17), (CX - 11, 17)], met, mat='metal', R=7)
+        l.rect(CX - 1.5, 5, CX + 1.5, 16, mez(met, (0, 0, 0), .4), perfil='bisel', R=1)
+        l.luz(CX, 12, 2.2)
+    elif forma in ('corto', 'largo', 'mohicano'):
+        if forma == 'corto':
+            pts = [(CX - 13, 24), (CX - 12, 10), (CX, 4), (CX + 12, 10), (CX + 13, 24), (CX + 10, 15), (CX - 10, 15)]
+        elif forma == 'largo':
+            pts = [(CX - 14, 46), (CX - 15, 12), (CX, 3), (CX + 15, 12), (CX + 14, 46), (CX + 11, 30), (CX + 10, 15), (CX - 10, 15), (CX - 11, 30)]
+        else:
+            pts = [(CX - 3, 18), (CX - 3, 2), (CX, 0), (CX + 3, 2), (CX + 3, 18)]
+        l.poly(pts, pelo_c, mat='pelo', R=6)
+        if forma == 'corto': l.linea([(CX - 8, 12), (CX + 2, 9), (CX + 9, 13)], mez(pelo_c, (255, 255, 255), .25), 1)
+    elif forma == 'sombrero':
+        c = hexa(r.choice(['5a3a24', '3a3a44', '7a5232', '8a2f2f']))
+        l.elipse(CX, 15, 21, 4.2, c, mat='cuero', R=3)
+        l.poly([(CX - 11, 15), (CX - 9, 3), (CX + 9, 3), (CX + 11, 15)], c, mat='cuero', R=6)
+        l.rect(CX - 11, 11, CX + 11, 14, oro if r.random() < .5 else mez(c, (0, 0, 0), .5), perfil='bisel', R=1)
+    elif forma == 'gorra':
+        c = hexa(r.choice(['2f6b6b', '8a2f2f', '444b5a', '6b5a3a']))
+        l.poly([(CX - 13, 20), (CX - 12, 9), (CX, 5), (CX + 12, 9), (CX + 13, 20)], c, R=6)
+        l.poly([(CX - 3, 18), (CX + 18, 17), (CX + 17, 21), (CX - 3, 21)], mez(c, (0, 0, 0), .25), mat='cuero', R=2)
+    elif forma == 'turbante':
+        c = hexa(r.choice(['d8c9a0', 'b0702f', '3f6aa0', '8a2f2f']))
+        l.elipse(CX, 12, 14, 9, c, R=7)
+        for k in range(3): l.linea([(CX - 13, 8 + k * 3), (CX + 13, 12 + k * 3)], mez(c, (0, 0, 0), .35), 1)
+        l.elipse(CX, 15, 2, 2, hexa('5ee2ff'), mat='cristal', R=1.2, emis=CIAN, sombra=False)
+    elif forma == 'pañuelo':
+        c = hexa(r.choice(['b0302a', '2f6b6b', 'd8c9a0']))
+        l.poly([(CX - 13, 20), (CX - 12, 9), (CX, 5), (CX + 12, 9), (CX + 13, 20), (CX + 18, 24), (CX + 11, 17), (CX - 11, 17)], c, R=5)
+    # bufanda opcional
+    if r.random() < .22 and atuendo != 'capa':
+        c = hexa(r.choice(['b0302a', 'd8c9a0', '2f6b6b']))
+        l.rect(CX - 9, 40, CX + 9, 46, c, r=2, R=4); l.rect(CX + 3, 44, CX + 8, 60, c, perfil='bisel', R=3)
+    # accesorios
+    acc = r.choice(['baston', 'bolso', 'mochila', 'herramienta', 'bandolera', 'nada', 'nada'])
     if acc == 'bolso':
         l.poly([(CX - 15, 44), (CX - 9, 44), (CX + 17, 90), (CX + 11, 90)], cuero, mat='cuero', perfil='bisel')
         l.rect(CX + 7, 82, CX + 28, 103, mez(cuero, (255, 255, 255), .12), r=2, mat='cuero', R=3)
+        l.rect(CX + 9, 86, CX + 26, 90, mez(cuero, (0, 0, 0), .35), perfil='bisel', R=1)
     elif acc == 'baston':
         l.capsula(CX + 31, 36, CX + 31.5, 118, 1.9, 1.9, hexa('7a5232'), mat='cuero')
-        l.luz(CX + 31, 32, 4.4, CIAN)
+        l.luz(CX + 31, 32, 4.4, CIAN) if r.random() < .6 else l.elipse(CX + 31, 33, 3.4, 3.4, oro, mat='metal', R=2.5)
+    elif acc == 'mochila':
+        c = hexa(r.choice(['5f6a3a', 'a05a2a', '3a4a6a']))
+        for sg in (-1, 1): l.rect(CX + sg * 11 - 2, 44, CX + sg * 11 + 2, 76, c, perfil='bisel', R=2)
+        l.rect(CX - 30, 62, CX - 17, 92, c, r=3, R=4)
+        l.rect(CX + 17, 70, CX + 24, 96, mez(c, (255, 255, 255), .1), r=2, R=3) if r.random() < .0 else None
+    elif acc == 'herramienta':
+        l.capsula(CX + 30, 42, CX + 31, 110, 1.6, 1.6, hexa('7a5232'), mat='cuero')
+        l.poly([(CX + 22, 36), (CX + 39, 36), (CX + 41, 41), (CX + 20, 41)], hexa('b8c0cc'), mat='metal', R=2.5)
+    elif acc == 'bandolera':
+        l.poly([(CX - 15, 44), (CX - 9, 44), (CX + 17, 90), (CX + 11, 90)], cuero, mat='cuero', perfil='bisel')
+        l.elipse(CX - 1, 66, 2, 2, oro, mat='metal', R=1.4, sombra=False)
     return l
 
 
