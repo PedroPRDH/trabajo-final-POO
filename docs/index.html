@@ -771,7 +771,38 @@ const PERFILES = [
   { aspecto: 'viajera_naranja', raza: 'HUMANO',     foto: 'carnet_viajera_naranja',  hue: 'huella_viajera_naranja' },
   { aspecto: 'robot_mensajero', raza: 'CYBORG',     foto: 'carnet_robot_mensajero',  hue: 'huella_robot_mensajero' },
   { aspecto: 'alien_tres_ojos', raza: 'ALIEN',      foto: 'carnet_alien_tres_ojos',  hue: 'huella_alien_tres_ojos' },
-  { aspecto: 'guardian_cristal', raza: 'GUARDIANES', foto: 'carnet_guardian_cristal', hue: 'huella_guardian_cristal' }
+  { aspecto: 'guardian_cristal', raza: 'GUARDIANES', foto: 'carnet_guardian_cristal', hue: 'huella_guardian_cristal' },
+  // Personajes con trasfondo propio: siempre traen su nombre, oficio, origen y la historia que cuentan en el interrogatorio.
+  { aspecto: 'herrera', raza: 'HUMANO', foto: 'carnet_herrera', hue: 'huella_herrera',
+    historia: { nombre: 'Hilda', tipo: 'TRABAJADOR', origen: 'BALES', clan: 'TITAN_DIGITAL', oficio: 'Herrero',
+      motivo: 'Soy Hilda, herrera. Forjé las espadas de la guardia de Bales y vengo a entregar el pedido. Mi taller lleva tres generaciones en la familia.' } },
+  { aspecto: 'medico', raza: 'HUMANO', foto: 'carnet_medico', hue: 'huella_medico',
+    historia: { nombre: 'Ismael', tipo: 'TRABAJADOR', origen: 'HASGARD', clan: 'UNION_MAGICA', oficio: 'Médico de campo',
+      motivo: 'Soy el doctor Ismael. Me llamaron por los heridos del paso norte. No tengo tiempo, hay gente esperando que les cosa las heridas.' } },
+  { aspecto: 'piloto_cyborg', raza: 'CYBORG', foto: 'carnet_piloto_cyborg', hue: 'huella_piloto_cyborg',
+    historia: { nombre: 'Kira', tipo: 'TRABAJADOR', origen: 'LANDER', clan: 'TITAN_DIGITAL', oficio: 'Piloto',
+      motivo: 'Kira, piloto de drones de carga. Perdí el brazo y el ojo en un accidente en el cinturón de Lander. Esto es todo mío, lo pagué con mi sueldo.' } },
+  { aspecto: 'anciano', raza: 'HUMANO', foto: 'carnet_anciano', hue: 'huella_anciano',
+    historia: { nombre: 'Bartolo', tipo: 'CIUDADANO', origen: 'HASGARD', clan: 'PUERTO_UMBRAL', oficio: 'Cartógrafo',
+      motivo: 'Vuelvo de enterrar a mi hermano en Zombar. Hace cuarenta años que cruzo esta puerta y nunca me pidieron nada. Dejame pasar, hijo.' } },
+  { aspecto: 'peregrina', raza: 'GUARDIANES', foto: 'carnet_peregrina', hue: 'huella_peregrina',
+    historia: { nombre: 'Sora', tipo: 'TURISTA', origen: 'NAMEK', clan: 'UNION_MAGICA', oficio: 'Bibliotecario',
+      motivo: 'Soy Sora, peregrina. Camino hasta el Archivo de la capital para leer los textos que mi orden perdió. No llevo nada de valor, solo un bastón.' } },
+  { aspecto: 'mercenario', raza: 'HUMANO', foto: 'carnet_mercenario', hue: 'huella_mercenario',
+    historia: { nombre: 'Dorn', tipo: 'TRABAJADOR', origen: 'LANDER', clan: 'PUERTO_UMBRAL', oficio: 'Piloto',
+      motivo: 'Capitán Dorn. Me contrataron para escoltar una caravana de grano. No pregunto quién paga, y vos tampoco deberías.' } },
+  { aspecto: 'comerciante_azul', raza: 'ALIEN', foto: 'carnet_comerciante_azul', hue: 'huella_comerciante_azul',
+    historia: { nombre: 'Zul', tipo: 'TURISTA', origen: 'NAMEK', clan: 'PUERTO_UMBRAL', oficio: 'Cocinero',
+      motivo: 'Zul, comerciante de especias. Vengo a vender pimienta de cristal en el mercado. Si se va a revisar la mercadería, que sea rápido: se arruina con la luz.' } },
+  { aspecto: 'periodista', raza: 'HUMANO', foto: 'carnet_periodista', hue: 'huella_periodista',
+    historia: { nombre: 'Elena', tipo: 'TURISTA', origen: 'BALES', clan: 'TITAN_DIGITAL', oficio: 'Ingeniero',
+      motivo: 'Elena, periodista. Cubro la reapertura del puerto y los controles de la Puerta. Todo lo que me digas es off the record... bueno, casi todo.' } },
+  { aspecto: 'barrenador', raza: 'ALIEN', foto: 'carnet_barrenador', hue: 'huella_barrenador',
+    historia: { nombre: 'Orlok', tipo: 'TRABAJADOR', origen: 'ZOMBAR', clan: 'TITAN_DIGITAL', oficio: 'Mecánico',
+      motivo: 'Orlok, barrenador. Me contrataron para limpiar los túneles bajo la capital. Es trabajo duro y no hay mucha gente que quiera hacerlo.' } },
+  { aspecto: 'bardo', raza: 'HUMANO', foto: 'carnet_bardo', hue: 'huella_bardo',
+    historia: { nombre: 'Vesper', tipo: 'TURISTA', origen: 'HASGARD', clan: 'PUERTO_UMBRAL', oficio: 'Cartógrafo',
+      motivo: 'Vesper, bardo errante. Canto en las tabernas del puerto a cambio de comida y una cama. Si querés, te dedico una canción mientras revisás mis papeles.' } }
 ];
 const NOMBRES = ['Brenna', 'Tuk', 'Odalys', 'Rhaegar', 'Ilse', 'Quill', 'Mordai', 'Seren', 'Bartolo', 'Nyx', 'Kael', 'Yara', 'Dorian', 'Fenna',
   'Grumbold', 'Isolde', 'Tavish', 'Zephyra', 'Corvin', 'Lumi', 'Hektor', 'Anwen', 'Brosk', 'Vesper'];
@@ -791,9 +822,10 @@ let AMENAZA_EXTRA = 0, SOBORNO_PROB = 0;
 
 function crearIngresanteAleatorio(probDefecto = 0.4, forzar = null) {
   const per = forzar ? PERFILES.find(p => p.aspecto === forzar.aspecto) : sorteo(PERFILES);
-  const nombre = forzar ? forzar.nombre : sorteo(NOMBRES);
-  const tipo = forzar ? forzar.tipo : sorteo(['CIUDADANO', 'TURISTA', 'TRABAJADOR']);
-  const origen = forzar ? forzar.origen : sorteo(CIUDADES), clan = forzar ? forzar.clan : sorteo(CLANES);
+  const hist = !forzar && per.historia;
+  const nombre = forzar ? forzar.nombre : hist ? hist.nombre : sorteo(NOMBRES);
+  const tipo = forzar ? forzar.tipo : hist ? hist.tipo : sorteo(['CIUDADANO', 'TURISTA', 'TRABAJADOR']);
+  const origen = forzar ? forzar.origen : hist ? hist.origen : sorteo(CIUDADES), clan = forzar ? forzar.clan : hist ? hist.clan : sorteo(CLANES);
   const nac = D(1960 + Math.floor(Math.random() * 130), 1 + Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 28));
   const nro = 20000000 + Math.floor(Math.random() * 25000000);
   const ven = () => D(2160 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 28));
@@ -820,9 +852,9 @@ function crearIngresanteAleatorio(probDefecto = 0.4, forzar = null) {
   }
   const docs = [new DNI(d.nombre[0], d.origen[0], ok, d.nac[0], nro, d.ven[0], 'hue_' + per.hue + '.webp', 'foto_' + per.foto + '.webp', d.raza[0])];
   if (tipo !== 'CIUDADANO' && !d.faltaPasaporte) docs.push(new Pasaporte(d.nombre[1], d.origen[1], ok, d.ven[1], d.nac[1], d.raza[1], 'hue_' + per.hue + '.webp', clan, 'foto_' + per.foto + '.webp'));
-  if (tipo === 'TRABAJADOR' && !d.faltaPermiso) docs.push(new Permiso(d.nombre[2], d.origen[2], ok, d.ven[2], d.nro[1], sorteo(OCUPACIONES), 2000 + (++contadorIngresantes), clan));
-  const img = 'ing_' + per.aspecto + '.webp', motivo = sorteo(MOTIVOS[tipo]);
-  if (!forzar && Math.random() < 0.07) return new IngresanteVip(nombre, [], 'DIPLOMATICO', per.raza, clan, origen, img, 'Vengo a entregar un mensaje oficial.');
+  if (tipo === 'TRABAJADOR' && !d.faltaPermiso) docs.push(new Permiso(d.nombre[2], d.origen[2], ok, d.ven[2], d.nro[1], (hist ? hist.oficio : sorteo(OCUPACIONES)), 2000 + (++contadorIngresantes), clan));
+  const img = 'ing_' + per.aspecto + '.webp', motivo = hist ? hist.motivo : sorteo(MOTIVOS[tipo]);
+  if (!forzar && !hist && Math.random() < 0.07) return new IngresanteVip(nombre, [], 'DIPLOMATICO', per.raza, clan, origen, img, 'Vengo a entregar un mensaje oficial.');
   const ing = defecto === 'amenaza'
     ? new Enemigo(nombre, docs, tipo, per.raza, clan, origen, img, motivo, Math.random() < 0.6)
     : new IngresanteRegular(nombre, docs, tipo, per.raza, clan, origen, img, motivo);

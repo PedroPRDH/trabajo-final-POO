@@ -504,6 +504,21 @@ def caballero_cian():
     return l
 
 
+# Diez personajes nuevos con historia (la historia vive en PERFILES de docs/index.html). (semilla, opciones de personaje_aleatorio)
+NUEVOS = {
+    'herrera':    (201, dict(especie='humano', piel='a8764a', complexion='corpulento', atuendo='chaleco', ropa='6b5a3a', ropa2='444b5a', pelo='9a3a20', pelo_forma='pañuelo', vello='ninguno', accesorio='herramienta', extras=['delantal'], bufanda=False)),
+    'medico':     (202, dict(especie='humano', piel='e8bd9a', complexion='delgado', atuendo='abrigo', ropa='d8d0c0', ropa2='8a929e', pelo='1c1612', pelo_forma='corto', vello='perilla', accesorio='bolso', extras=['cruz', 'lentes'], bufanda=False)),
+    'piloto_cyborg': (203, dict(especie='humano', piel='d8a07a', complexion='normal', atuendo='chaleco', ropa='2a2a33', ropa2='3f6aa0', pelo='b8864a', pelo_forma='gorra', vello='ninguno', accesorio='mochila', extras=['implante', 'brazo_mecanico'], bufanda=False)),
+    'anciano':    (204, dict(especie='humano', piel='c98e5e', complexion='delgado', atuendo='abrigo', ropa='5a4a3a', ropa2='a8a090', pelo='d8d0c0', pelo_forma='sombrero', vello='bigote', accesorio='baston', extras=[], bufanda=True)),
+    'peregrina':  (205, dict(especie='violeta', complexion='delgado', atuendo='tunica', ropa='e8e0f0', ropa2='6c3fb0', oro='e6b84a', pelo='d8d0c0', pelo_forma='capucha', vello='ninguno', accesorio='baston', extras=[], bufanda=False)),
+    'mercenario': (206, dict(especie='humano', piel='7d5535', complexion='corpulento', atuendo='armadura', ropa='444b5a', ropa2='2a2a33', pelo='1c1612', pelo_forma='calvo', vello='barba', accesorio='bandolera', extras=['parche', 'cicatriz'], bufanda=False)),
+    'comerciante_azul': (207, dict(especie='azul', complexion='normal', atuendo='capa', ropa='b0702f', ropa2='d8c9a0', oro='e6b84a', pelo_forma='turbante', vello='ninguno', accesorio='bolso', extras=[], bufanda=False)),
+    'periodista': (208, dict(especie='humano', piel='e8bd9a', complexion='normal', atuendo='chaleco', ropa='8a2f2f', ropa2='d8c9a0', pelo='7a5232', pelo_forma='largo', vello='ninguno', accesorio='nada', extras=['camara', 'libreta', 'lentes'], bufanda=False)),
+    'barrenador': (209, dict(especie='verde', complexion='corpulento', atuendo='overol', ropa='b0702f', ropa2='444b5a', pelo_forma='casco', vello='ninguno', accesorio='herramienta', extras=['cicatriz'], bufanda=False)),
+    'bardo':      (210, dict(especie='humano', piel='d8a07a', complexion='delgado', atuendo='tunica', ropa='2f6b6b', ropa2='b0302a', oro='e6b84a', pelo='9a3a20', pelo_forma='sombrero', vello='patillas', accesorio='nada', extras=['laud'], bufanda=False)),
+}
+
+
 PERSONAJES = {
     'minero': minero,
     'robot_mensajero': robot_mensajero,
@@ -514,7 +529,7 @@ PERSONAJES = {
 
 
 # =========================================================================== generador por semilla
-def personaje_aleatorio(semilla):
+def personaje_aleatorio(semilla, **o):
     """Combina especie, complexión, atuendo, peinado, vello facial, sombrero, accesorios y paleta de forma
     reproducible. Las decisiones son independientes, así que 8 semillas casi nunca se parecen."""
     import random
@@ -523,16 +538,20 @@ def personaje_aleatorio(semilla):
     especie = r.choices(['humano', 'verde', 'azul', 'violeta', 'rojizo'], [6, 1.3, 1.3, 1.1, 1.1])[0]
     pieles = {'humano': ['c98e5e', 'd8a07a', 'a8764a', 'e8bd9a', '7d5535', '5e3d28'], 'verde': ['4fa88a', '6fb06a'],
               'azul': ['6f9bc8', '8fb6d8'], 'violeta': ['9a6fb8', 'b86fa0'], 'rojizo': ['c0604a', 'b0503c']}
-    piel = hexa(r.choice(pieles[especie]))
+    especie = o.get('especie', especie)
+    piel = hexa(o['piel'] if 'piel' in o else r.choice(pieles[especie]))
     ropa = hexa(r.choice(['35507e', '5f9a5a', '6c3fb0', '8a2f2f', '2f6b6b', '6b5a3a', '444b5a', 'b0702f', '7a2f5a', '3f6aa0']))
     ropa2 = hexa(r.choice(['d8c9a0', '2a2a33', '8a929e', 'c9783b', '4a5a3a', 'a8a090']))
     oro = hexa(r.choice(['e6b84a', 'd9b44a', 'c9783b', 'b8c0cc']))
     cuero = hexa(r.choice(['6a4128', '7a4a28', '5a3a24', '3a2a20']))
+    ropa, ropa2, oro, cuero = [hexa(o[k]) if k in o else v for k, v in (('ropa', ropa), ('ropa2', ropa2), ('oro', oro), ('cuero', cuero))]
     complex_ = r.choice(['delgado', 'normal', 'normal', 'corpulento'])
+    complex_ = o.get('complexion', complex_)
     ancho = {'delgado': 13.5, 'normal': 16.5, 'corpulento': 20}[complex_]
     pierna = mez(ropa2 if r.random() < .4 else ropa, (0, 0, 0), .3)
     cuerpo_humano(l, piel, pierna, hexa(r.choice(['4a2e1c', '2a2a30', '5a3a24'])))
     atuendo = r.choice(['tunica', 'armadura', 'chaleco', 'abrigo', 'overol', 'capa'])
+    atuendo = o.get('atuendo', atuendo)
     manga = ropa if atuendo not in ('chaleco', 'overol') else ropa2
     for sg in (-1, 1):
         brazo(l, sg, (CX + sg * (ancho + 1), 47), (CX + sg * (ancho + 4), 64), (CX + sg * (ancho + 3), 80), 6.3 if complex_ != 'delgado' else 5.4, 5.2, manga, piel=piel, puno=cuero if atuendo != 'overol' else None, mat='malla' if atuendo == 'armadura' else 'tela')
@@ -589,6 +608,7 @@ def personaje_aleatorio(semilla):
         for k in range(2): l.linea([(CX - 10 + k * 20, 50), (CX - 9 + k * 18, 76)], mez(ropa, (0, 0, 0), .4), 1)
     # cabeza
     ojos = r.choice([(96, 62, 36), (60, 120, 90), (70, 110, 170), (150, 100, 40), (200, 60, 60)])
+    ojos = o.get('ojos', ojos)
     cabeza_humana(l, piel, ojos=ojos)
     # rasgos de especie
     if especie in ('verde', 'rojizo'):
@@ -598,8 +618,9 @@ def personaje_aleatorio(semilla):
     if especie == 'violeta':
         l.elipse(CX, 17.5, 2.2, 2.2, CIAN, mat='cristal', R=1.2, emis=CIAN, sombra=False)
     # vello facial
-    pelo_c = hexa(r.choice(['3a2418', '7a5232', 'b8864a', 'd8d0c0', '1c1612', '9a3a20']))
+    pelo_c = hexa(o['pelo'] if 'pelo' in o else r.choice(['3a2418', '7a5232', 'b8864a', 'd8d0c0', '1c1612', '9a3a20']))
     vello = r.choice(['ninguno', 'ninguno', 'barba', 'bigote', 'perilla', 'patillas'])
+    vello = o.get('vello', vello)
     if vello == 'barba':
         l.poly([(CX - 11, 29), (CX - 8, 29), (CX - 5, 36), (CX + 5, 36), (CX + 8, 29), (CX + 11, 29), (CX + 10, 40), (CX, 45), (CX - 10, 40)], pelo_c, mat='pelo', R=5)
         l.pintar(l.m_rect(CX - 3, 36, CX + 3, 38), mez(pelo_c, (110, 30, 30), .55))
@@ -611,6 +632,7 @@ def personaje_aleatorio(semilla):
         for sg in (-1, 1): l.rect(CX + sg * 11 - 1, 24, CX + sg * 11 + 1, 36, pelo_c, mat='pelo', perfil='bisel')
     # cabello / sombrero
     forma = r.choice(['capucha', 'gorro', 'casco', 'corto', 'largo', 'calvo', 'mohicano', 'sombrero', 'gorra', 'turbante', 'pañuelo'])
+    forma = o.get('pelo_forma', forma)
     if forma == 'capucha':
         c = hexa(r.choice(['6b5a3a', '4a2a8a', '2f4a6b', '3a3a44']))
         l.poly([(CX - 18, 46), (CX - 16, 20), (CX - 8, 6), (CX + 8, 6), (CX + 16, 20), (CX + 18, 46), (CX + 9, 36), (CX - 9, 36)], c, R=9)
@@ -652,11 +674,12 @@ def personaje_aleatorio(semilla):
         c = hexa(r.choice(['b0302a', '2f6b6b', 'd8c9a0']))
         l.poly([(CX - 13, 20), (CX - 12, 9), (CX, 5), (CX + 12, 9), (CX + 13, 20), (CX + 18, 24), (CX + 11, 17), (CX - 11, 17)], c, R=5)
     # bufanda opcional
-    if r.random() < .22 and atuendo != 'capa':
+    if o.get('bufanda', r.random() < .22) and atuendo != 'capa':
         c = hexa(r.choice(['b0302a', 'd8c9a0', '2f6b6b']))
         l.rect(CX - 9, 40, CX + 9, 46, c, r=2, R=4); l.rect(CX + 3, 44, CX + 8, 60, c, perfil='bisel', R=3)
     # accesorios
     acc = r.choice(['baston', 'bolso', 'mochila', 'herramienta', 'bandolera', 'nada', 'nada'])
+    acc = o.get('accesorio', acc)
     if acc == 'bolso':
         l.poly([(CX - 15, 44), (CX - 9, 44), (CX + 17, 90), (CX + 11, 90)], cuero, mat='cuero', perfil='bisel')
         l.rect(CX + 7, 82, CX + 28, 103, mez(cuero, (255, 255, 255), .12), r=2, mat='cuero', R=3)
@@ -675,6 +698,43 @@ def personaje_aleatorio(semilla):
     elif acc == 'bandolera':
         l.poly([(CX - 15, 44), (CX - 9, 44), (CX + 17, 90), (CX + 11, 90)], cuero, mat='cuero', perfil='bisel')
         l.elipse(CX - 1, 66, 2, 2, oro, mat='metal', R=1.4, sombra=False)
+    ex = o.get('extras', [])
+    if 'delantal' in ex:
+        l.poly([(CX - 11, 52), (CX + 11, 52), (CX + 13, 100), (CX - 13, 100)], hexa('8a6a44'), mat='cuero', R=7)
+        l.rect(CX - 8, 70, CX + 8, 78, mez(hexa('8a6a44'), (0, 0, 0), .25), r=1, mat='cuero', perfil='bisel', R=2)
+        for sg in (-1, 1): l.linea([(CX + sg * 9, 46), (CX + sg * 6, 53)], cuero, 2)
+    if 'cruz' in ex:
+        l.rect(CX - 1.5, 54, CX + 1.5, 66, hexa('d02a2a'), perfil='bisel', R=1); l.rect(CX - 6, 58.5, CX + 6, 61.5, hexa('d02a2a'), perfil='bisel', R=1)
+    if 'laud' in ex:
+        l.capsula(CX - 27, 90, CX - 12, 60, 1.4, 1.4, hexa('7a5232'), mat='cuero')
+        l.elipse(CX - 29, 94, 9, 12, hexa('b0702f'), mat='cuero', R=6); l.elipse(CX - 29, 94, 2.6, 2.6, hexa('2a1a10'), sombra=False)
+        l.linea([(CX - 27, 82), (CX - 30, 104)], hexa('e8e0b0'), 1)
+    if 'camara' in ex:
+        l.rect(CX - 19, 66, CX - 4, 78, hexa('2a2e36'), r=2, mat='metal', R=3)
+        l.elipse(CX - 11.5, 72, 4, 4, hexa('1a1c22'), mat='metal', R=3); l.elipse(CX - 11.5, 72, 2, 2, hexa('5ee2ff'), mat='cristal', R=1, emis=CIAN * .6, sombra=False)
+    if 'libreta' in ex:
+        l.rect(CX + 14, 84, CX + 24, 98, hexa('e8e0c0'), perfil='bisel', R=2); l.linea([(CX + 16, 88), (CX + 22, 88)], hexa('4a4a60'), 1); l.linea([(CX + 16, 92), (CX + 22, 92)], hexa('4a4a60'), 1)
+    if 'lentes' in ex:
+        for sg in (-1, 1):
+            l.elipse(CX + sg * 5, 29, 4.6, 3.8, hexa('1c1c24'), mat='liso', R=1, sombra=False)
+            l.elipse(CX + sg * 5, 29, 3.4, 2.7, hexa('dfe9f2'), mat='liso', R=1, sombra=False)
+            l.elipse(CX + sg * 5, 29, 1.6, 1.8, ojos, mat='liso', R=1, sombra=False)
+        l.linea([(CX - 1, 29), (CX + 1, 29)], hexa('2a2a30'), 1)
+    if 'parche' in ex:
+        l.elipse(CX + 5, 29, 4.6, 4, hexa('14141a'), mat='cuero', R=2, sombra=False)
+        l.linea([(CX + 9, 27), (CX + 14, 20)], hexa('14141a'), 1); l.linea([(CX + 1, 28), (CX - 12, 22)], hexa('14141a'), 1)
+    if 'implante' in ex:
+        l.elipse(CX - 5, 29, 3.4, 3, CIAN, mat='cristal', R=1.4, emis=CIAN, sombra=False)
+        l.linea([(CX - 9, 31), (CX - 9, 38), (CX - 5, 41)], CIAN, 1, emis=CIAN * .9)
+        l.rect(CX - 14, 26, CX - 11, 36, hexa('7a828e'), mat='metal', perfil='bisel', R=1)
+    if 'cicatriz' in ex:
+        l.linea([(CX + 7, 22), (CX + 4, 36)], mez(piel, (150, 40, 40), .55), 1)
+    if 'brazo_mecanico' in ex:
+        sg = 1
+        l.capsula(CX + sg * (ancho + 1), 47, CX + sg * (ancho + 4), 64, 6.3, 5.6, hexa('7a828e'), mat='metal')
+        l.capsula(CX + sg * (ancho + 4), 64, CX + sg * (ancho + 3), 80, 5.6, 5.2, hexa('7a828e'), mat='metal')
+        l.linea([(CX + sg * (ancho + 4), 52), (CX + sg * (ancho + 3), 76)], CIAN, 1, emis=CIAN * .9)
+        l.elipse(CX + sg * (ancho + 3), 86, 6.2, 6.4, hexa('4a505c'), mat='metal', R=4)
     return l
 
 
@@ -702,6 +762,16 @@ def generar(hoja=False, escribir=True):
             carnet.save(DESTINO / f'foto_carnet_{nombre}.webp', 'WEBP', quality=92, method=6)
             huella(i * 101).save(DESTINO / f'hue_huella_{nombre}.webp', 'WEBP', quality=92, method=6)
         out.append((nombre, cuerpo, carnet)); print('listo:', nombre)
+    base = len(PERSONAJES)
+    for j, (nombre, (sem, op)) in enumerate(NUEVOS.items(), 1):
+        l = personaje_aleatorio(sem, **op)
+        cuerpo = a_altura(l.imagen(CAJA_BUSTO), 380)
+        carnet = a_altura(l.imagen(CAJA_CARNET), 170)
+        if escribir:
+            cuerpo.save(DESTINO / f'ing_{nombre}.webp', 'WEBP', quality=92, method=6)
+            carnet.save(DESTINO / f'foto_carnet_{nombre}.webp', 'WEBP', quality=92, method=6)
+            huella((base + j) * 101).save(DESTINO / f'hue_huella_{nombre}.webp', 'WEBP', quality=92, method=6)
+        print('listo:', nombre)
     if hoja:
         guardar_hoja([c for _, c, _ in out], [f for _, _, f in out], '/tmp/claude-0/hoja_nueva.png')
 
@@ -715,7 +785,10 @@ def guardar_hoja(cuerpos, carnets, ruta):
 
 
 if __name__ == '__main__':
-    if '--caballero' in sys.argv:
+    if '--nuevos' in sys.argv:
+        ls = [personaje_aleatorio(sem, **op) for sem, op in NUEVOS.values()]
+        guardar_hoja([a_altura(l.imagen(CAJA_BUSTO), 380) for l in ls], [a_altura(l.imagen(CAJA_CARNET), 170) for l in ls], '/tmp/claude-0/hoja_nuevos.png')
+    elif '--caballero' in sys.argv:
         ls = [caballero_cian()]
         guardar_hoja([a_altura(l.imagen(CAJA_BUSTO), 380) for l in ls], [a_altura(l.imagen(CAJA_CARNET), 170) for l in ls], '/tmp/claude-0/hoja_cab.png')
     elif '--azar' in sys.argv:
