@@ -1073,15 +1073,17 @@ function textoDificultad() { return 'DIFICULTAD: ' + DIFICULTADES[dificultadActu
 class Campania {
   static get DIAS() { return 10; }
   constructor() {
-    this.dia = 1; this.reputacion = 10; this.creditos = 0; this.puntajeTotal = 0;
-    this.bonoTiempo = 0; this.escudos = 0; this.colados = 0; this.dias = [];
+    // "Nueva partida +": se activa desde la galería de finales y solo si ya viste un final completo.
+    this.plus = plusActivo();
+    this.dia = 1; this.reputacion = 10; this.creditos = this.plus ? 300 : 0; this.puntajeTotal = 0;
+    this.bonoTiempo = 0; this.escudos = this.plus ? 1 : 0; this.colados = 0; this.dias = [];
     // Variables de la historia (las fases siguientes las usan para diálogos y finales).
     this.lealtad = 0; this.red = 0; this.familia = 3; this.fracaso = null; this.balance = null; this.flags = {}; this.diario = []; this.amenazas = 0; this.sobornos = 0; this.cuidados = 0; this.historiaFinal = [];
   }
   get alquiler() { return 700 + 100 * Math.floor((this.dia - 1) / 3); }
   get comida() { return 500; }
-  get segundos() { return Math.max(30, 60 + this.bonoTiempo - 3 * (this.dia - 1)); }
-  get probDefecto() { return Math.min(0.75, 0.4 + 0.035 * (this.dia - 1) + 0.03 * this.colados); }
+  get segundos() { return Math.max(30, 60 + this.bonoTiempo - 3 * (this.dia - 1) - (this.plus ? 4 : 0)); }
+  get probDefecto() { return Math.min(this.plus ? 0.82 : 0.75, 0.4 + 0.035 * (this.dia - 1) + 0.03 * this.colados + (this.plus ? 0.08 : 0)); }
   get ultimoDia() { return this.dia >= Campania.DIAS; }
 
   // Cierra un día ganado: suma puntos, arrastra la reputación (+2 de descanso) y desbloquea logros.
@@ -1252,6 +1254,47 @@ function calcularFinal(c, completa) {
   if (c.cuidados >= 3) return 'familia';
   return 'sin_bando';
 }
+const FINALES_COMPLETOS = ['aurora', 'complice', 'ejemplar', 'familia', 'sin_bando'];
+const PISTAS_FINALES = {
+  aurora: 'Ayudá a la Red clandestina una y otra vez (Red 6 o más).',
+  complice: 'Aceptá sobornos tres veces o más.',
+  ejemplar: 'Cumplí las reglas a rajatabla: lealtad alta y casi nada de tratos con la Red.',
+  familia: 'Cuidá a tu familia con la mejora de la campaña tres veces o más.',
+  sin_bando: 'Terminá los diez días sin inclinarte por ningún bando.',
+  despedido: 'Dejá que tu reputación llegue a cero.',
+  casa_vacia: 'No pagues lo que tu familia necesita hasta que se vaya.'
+};
+function plusDisponible() { return leerLS('frontier-finales', []).some(id => FINALES_COMPLETOS.includes(id)); }
+function plusActivo() { return plusDisponible() && leerLS('frontier-plus', false) === true; }
+function mostrarFinales() {
+  const velo = document.createElement('div'); velo.className = 'camp';
+  const panel = document.createElement('div'); panel.className = 'camp-panel'; velo.appendChild(panel);
+  const el = (tag, clase, texto, padre) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; (padre || panel).appendChild(e); return e; };
+  const cerrar = () => { velo.remove(); document.removeEventListener('keydown', tecla); };
+  const tecla = (e) => { if (e.key === 'Escape') cerrar(); };
+  document.addEventListener('keydown', tecla);
+  const vistos = leerLS('frontier-finales', []);
+  el('h2', '', 'FINALES');
+  el('p', 'camp-stats', 'Descubiertos: ' + vistos.length + '/' + Object.keys(FINALES).length);
+  Object.keys(FINALES).forEach(id => {
+    const visto = vistos.includes(id);
+    el('p', 'camp-logro', (visto ? '★ ' : '☆ ') + (visto ? FINALES[id].titulo : '???'));
+    el('p', 'camp-noticia', PISTAS_FINALES[id]);
+  });
+  el('h3', '', 'NUEVA PARTIDA +');
+  if (!plusDisponible()) {
+    el('p', 'camp-noticia', 'Se desbloquea al ver cualquier final de campaña completa. Empezás con 300 créditos y un escudo, pero hay menos tiempo y más defectos en los papeles.');
+  } else {
+    const b = el('button', 'camp-btn', ''); b.type = 'button';
+    const pintar = () => { b.textContent = 'MODO NUEVA PARTIDA +: ' + (plusActivo() ? 'SÍ' : 'NO'); };
+    b.onclick = () => { guardarLS('frontier-plus', !plusActivo()); Sonido.efecto('clic'); pintar(); };
+    pintar();
+    el('p', 'camp-noticia', 'Empezás con 300 créditos y un escudo, pero cada inspección dura 4 segundos menos y hay más defectos en los papeles.');
+  }
+  const c = el('button', 'camp-btn camp-main', 'VOLVER'); c.type = 'button'; c.onclick = cerrar;
+  velo.addEventListener('click', (e) => { if (e.target === velo) cerrar(); });
+  document.body.appendChild(velo);
+}
 function registrarFinal(id) {
   const vistos = leerLS('frontier-finales', []);
   if (!vistos.includes(id)) { vistos.push(id); guardarLS('frontier-finales', vistos); }
@@ -1313,7 +1356,8 @@ function mostrarCreditos() {
   el('h3', '', 'VERSIÓN WEB');
   el('p', '', 'Port a navegador (celular y PC), modo campaña, mejoras, logros, eventos especiales, dificultad y personajes nuevos, hechos con permiso de uno de los autores originales.');
   el('h3', '', 'ARTE Y SONIDO');
-  el('p', '', 'Arte original del proyecto. Los cinco personajes nuevos se generaron por código con el mismo estilo de píxeles. El sonido se sintetiza en el navegador.');
+  el('p', '', 'Arte original del proyecto. Los quince personajes nuevos se generaron por código con el mismo estilo de píxeles. El sonido se sintetiza en el navegador.');
+  const f = el('button', 'camp-btn', 'VER FINALES'); f.type = 'button'; f.onclick = () => { cerrar(); mostrarFinales(); };
   const b = el('button', 'camp-btn camp-main', 'VOLVER'); b.type = 'button'; b.onclick = cerrar;
   velo.addEventListener('click', (e) => { if (e.target === velo) cerrar(); });
   document.body.appendChild(velo);
@@ -1378,7 +1422,7 @@ function mostrarCampania(contenedor, campania, partida, fin, acciones) {
     const vistos = registrarFinal(idFinal);
     el('h3', null, 'FINAL: ' + fin_.titulo.toUpperCase());
     fin_.texto(campania).forEach(t => el('p', 'camp-noticia', t));
-    el('p', 'camp-stats', 'Lealtad ' + campania.lealtad + ' · Red clandestina ' + campania.red + ' · Familia ' + ESTADOS_FAMILIA[campania.familia] + ' · Finales vistos: ' + vistos + '/' + Object.keys(FINALES).length);
+    el('p', 'camp-stats', 'Lealtad ' + campania.lealtad + ' · Red clandestina ' + campania.red + ' · Familia ' + ESTADOS_FAMILIA[campania.familia] + ' · Finales vistos: ' + vistos + '/' + Object.keys(FINALES).length + (campania.plus ? ' · Nueva partida +' : ''));
     el('p', 'camp-stats', 'Puntaje total de la campaña: ' + campania.puntajeTotal + ' · Días completados: ' + (victoria ? campania.dia : campania.dia - 1));
   }
   if (nuevos.length) {
@@ -1478,12 +1522,33 @@ const Sonido = (() => {
     compas++;
     timer = setTimeout(programarCompas, Math.max(100, (proximo - ctx.currentTime - 0.4) * 1000));
   }
-  let proximo = 0;
+  let proximo = 0, amb = null, tAmb = null;
+  // Ambiente: murmullo grave constante (ruido marrón filtrado) y, de vez en cuando, una sirena lejana, una campana o pasos.
+  function iniciarAmbiente() {
+    if (amb) return;
+    const n = ctx.sampleRate * 4, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    let u = 0; for (let i = 0; i < n; i++) { u = (u + (Math.random() * 2 - 1) * 0.04) / 1.02; d[i] = u * 3.2; }
+    const fuente = ctx.createBufferSource(); fuente.buffer = b; fuente.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+    const g = ctx.createGain(); g.gain.value = 0.55;
+    fuente.connect(f); f.connect(g); g.connect(musica); fuente.start();
+    amb = { fuente, g };
+    const evento = () => {
+      if (!amb) return;
+      const t = ctx.currentTime + 0.05, r = Math.random();
+      if (r < 0.4) { tono(420, t, 2.4, 'sine', 0.06, musica, 640); tono(640, t + 2.4, 2.2, 'sine', 0.05, musica, 420); }
+      else if (r < 0.7) { tono(mtof(81), t, 1.8, 'sine', 0.07, musica); tono(mtof(81) * 2.01, t, 1.2, 'sine', 0.03, musica); }
+      else { for (let i = 0; i < 4; i++) ruido(t + i * 0.42, 0.09, 0.07, 420, 1.2); }
+      tAmb = setTimeout(evento, 6000 + Math.random() * 9000);
+    };
+    tAmb = setTimeout(evento, 3000);
+  }
+  function detenerAmbiente() { clearTimeout(tAmb); if (amb) { try { amb.fuente.stop(); } catch (e) {} amb = null; } }
   function iniciarMusica() {
     if (!init() || tocando) return;
-    tocando = true; proximo = ctx.currentTime + 0.1; programarCompas();
+    tocando = true; proximo = ctx.currentTime + 0.1; programarCompas(); iniciarAmbiente();
   }
-  function detenerMusica() { tocando = false; clearTimeout(timer); }
+  function detenerMusica() { tocando = false; clearTimeout(timer); detenerAmbiente(); }
   function alternar() {
     activo = !activo;
     try { localStorage.setItem('frontier-sonido', activo ? 'si' : 'no'); } catch (e) {}
