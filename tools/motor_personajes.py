@@ -460,6 +460,50 @@ def viajera_naranja():
     return l
 
 
+def caballero_cian():
+    """Caballero de placas con núcleo de energía: banco de pruebas contra el sprite original."""
+    l = Lienzo(41)
+    acero, osc, cian = hexa('7a828e'), hexa('4a505c'), np.array([60., 220., 255.])
+    tab, oro, cuero = hexa('2a4a80'), hexa('e0a838'), hexa('6a4128')
+    A = 21
+    # tabardo azul con franja dorada
+    l.poly([(CX - 14, 80), (CX + 14, 80), (CX + 17, 122), (CX - 17, 122)], tab, R=9)
+    l.rect(CX - 2, 82, CX + 2, 122, oro, perfil='bisel', R=1)
+    # torso: peto con pecho abombado, malla en cintura
+    l.poly([(CX - 15, 70), (CX + 15, 70), (CX + 13, 86), (CX - 13, 86)], hexa('2a2e36'), mat='malla', R=4)
+    l.poly([(CX - A, 44), (CX + A, 44), (CX + A - 3, 74), (CX - A + 3, 74)], acero, mat='metal', R=12)
+    for yy in (58, 66): l.linea([(CX - A + 3, yy), (CX + A - 3, yy)], osc, 1)
+    # cinturón
+    l.rect(CX - 20, 78, CX + 20, 85, cuero, mat='cuero', perfil='bisel')
+    l.rect(CX - 5, 77, CX + 5, 86, oro, mat='metal', perfil='bisel'); l.rect(CX - 2.5, 79.5, CX + 2.5, 83.5, hexa('3a2a18'), perfil='bisel', sombra=False)
+    # núcleo de energía con anillo
+    l.elipse(CX, 58, 8.5, 8.5, osc, mat='metal', R=5)
+    l.luz(CX, 58, 6.2, cian)
+    l.elipse(CX, 58, 2.4, 2.4, np.array([230., 250., 255.]), emis=np.array([230., 250., 255.]), sombra=False)
+    # brazos: malla + guardabrazos + codos con luz
+    for sg in (-1, 1):
+        l.capsula(CX + sg * 25, 52, CX + sg * 29, 76, 6.5, 5.5, hexa('2a2e36'), mat='malla')
+        l.capsula(CX + sg * 29, 70, CX + sg * 31, 88, 5.6, 5.6, acero, mat='metal')
+        l.linea([(CX + sg * 31, 70), (CX + sg * 31, 86)], cian, 1, emis=cian * .9)
+        l.elipse(CX + sg * 29, 68, 5, 5, osc, mat='metal', R=3); l.luz(CX + sg * 29, 68, 3, cian)
+        l.elipse(CX + sg * 31, 93, 6.2, 6.6, hexa('4a505c'), mat='metal', R=4)       # guantelete
+        for t in (-3, 0, 3): l.linea([(CX + sg * 31 + t, 95), (CX + sg * 31 + t, 99)], hexa('1a1c22'), 1)
+        # hombrera grande con luz
+        l.poly([(CX + sg * 9, 42), (CX + sg * 27, 38), (CX + sg * 34, 52), (CX + sg * 30, 62), (CX + sg * 16, 52)], acero, mat='metal', R=9)
+        l.linea([(CX + sg * 12, 46), (CX + sg * 29, 42)], osc, 1)
+        l.luz(CX + sg * 27, 53, 3.6, cian)
+    # gorguera + yelmo
+    l.poly([(CX - 11, 38), (CX + 11, 38), (CX + 13, 48), (CX - 13, 48)], osc, mat='metal', R=5)
+    l.elipse(CX, 24, 14.5, 17, acero, mat='metal', R=10)
+    l.rect(CX - 1.5, 5, CX + 1.5, 20, osc, perfil='bisel', R=1)
+    l.rect(CX - 11, 20, CX + 11, 26, hexa('10141c'), perfil='bisel', sombra=False)             # visera
+    l.rect(CX - 11, 20, CX + 11, 22, cian, emis=cian * .8, sombra=False)
+    l.rect(CX - 3, 20, CX + 3, 40, hexa('10141c'), perfil='bisel', sombra=False)
+    l.rect(CX - 1, 24, CX + 1, 36, cian, emis=cian * .6, sombra=False)
+    for sg in (-1, 1): l.elipse(CX + sg * 14, 28, 3, 4, osc, mat='metal', R=2)
+    return l
+
+
 PERSONAJES = {
     'minero': minero,
     'robot_mensajero': robot_mensajero,
@@ -671,7 +715,10 @@ def guardar_hoja(cuerpos, carnets, ruta):
 
 
 if __name__ == '__main__':
-    if '--azar' in sys.argv:
+    if '--caballero' in sys.argv:
+        ls = [caballero_cian()]
+        guardar_hoja([a_altura(l.imagen(CAJA_BUSTO), 380) for l in ls], [a_altura(l.imagen(CAJA_CARNET), 170) for l in ls], '/tmp/claude-0/hoja_cab.png')
+    elif '--azar' in sys.argv:
         n = int(sys.argv[sys.argv.index('--azar') + 1])
         ls = [personaje_aleatorio(100 + i) for i in range(n)]
         guardar_hoja([a_altura(l.imagen(CAJA_BUSTO), 380) for l in ls], [a_altura(l.imagen(CAJA_CARNET), 170) for l in ls], '/tmp/claude-0/hoja_azar.png')
