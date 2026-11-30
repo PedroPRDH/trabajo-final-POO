@@ -276,7 +276,7 @@ def cabeza_humana(l, piel, cx=CX, cy=27, rx=12.6, ry=13.6, ojos=(96, 62, 36), so
     for s in (-1, 1):
         l.pintar(l.m_elipse(cx + s * 7.4, cy + 5.6, 2.8, 1.6), mez(piel, (210, 80, 70), .25))
         ex = cx + s * 5.2
-        l.pintar(l.m_rect(int(ex - 3.4), int(cy - 2.6), int(ex + 3.4), int(cy - 1.2)), mez(piel, (30, 10, 10), .45))
+        if sombra_ojos: l.pintar(l.m_rect(int(ex - 3.4), int(cy - 2.6), int(ex + 3.4), int(cy - 1.2)), mez(piel, (30, 10, 10), .45))
         l.ojo(ex, cy + .6, 3.2, 2.5, ojos, (18, 12, 14))
         c_ceja = mez(piel, (25, 12, 8), .78) if cejas is None else cejas
         l.linea([(ex - 3.6, cy - 3.6 + (0.6 if s < 0 else 0)), (ex + 3.6, cy - 3.6 + (0.6 if s > 0 else 0))], c_ceja, 2)

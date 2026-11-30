@@ -40,6 +40,21 @@ def barba(l, color, largo, ancho=11, y0=30, mat='pelo'):
         l.linea([(CX + k * 4, y0 + 11), (CX + k * 3, y0 + largo + 2)], mez(c, (0, 0, 0), .3), 1)
 
 
+def pliegues(l, x0, y0, x1, y1, color, n=7, inclina=3):
+    """Pliegues verticales de tela: una línea oscura con su vecina clara, como en los originales."""
+    c = hexa(color) if isinstance(color, str) else color
+    for k in range(n):
+        x = x0 + (x1 - x0) * (k + .5) / n
+        l.linea([(x, y0), (x + inclina * (1 if k % 2 else -1), (y0 + y1) / 2), (x + inclina * .4, y1)], mez(c, (0, 0, 0), .42), 1)
+        l.linea([(x + 1.6, y0 + 2), (x + 1.6 + inclina * .4, (y0 + y1) / 2), (x + 2, y1 - 2)], mez(c, (255, 255, 255), .16), 1)
+
+
+def remaches(l, y, x0, x1, paso=4, color='c8ced8'):
+    x = x0
+    while x <= x1:
+        l.elipse(x, y, .8, .8, hexa(color), sombra=False); x += paso
+
+
 def cinturon(l, y, ancho, hebilla=ORO, color=CUERO, bolsa=True):
     l.rect(CX - ancho, y, CX + ancho, y + 6, color, mat='cuero', perfil='bisel')
     l.rect(CX - 4, y - .5, CX + 4, y + 6.5, hebilla, mat='metal', perfil='bisel'); l.rect(CX - 2, y + 1.5, CX + 2, y + 4.5, mez(color, (0, 0, 0), .5), perfil='bisel', sombra=False)
@@ -64,6 +79,7 @@ def caballero():
     l.poly([(CX - 15, 70), (CX + 15, 70), (CX + 13, 86), (CX - 13, 86)], hexa('2a2e36'), mat='malla', R=4)
     l.poly([(CX - A, 44), (CX + A, 44), (CX + A - 3, 74), (CX - A + 3, 74)], acero, mat='metal', R=12)
     for yy in (58, 66): l.linea([(CX - A + 3, yy), (CX + A - 3, yy)], osc, 1)
+    remaches(l, 50, CX - 16, CX + 16, 4); remaches(l, 72, CX - 14, CX + 14, 4)
     cinturon(l, 78, 20, bolsa=False)
     l.elipse(CX, 58, 8.5, 8.5, osc, mat='metal', R=5); l.luz(CX, 58, 6.2, CIAN)
     l.elipse(CX, 58, 2.4, 2.4, np.array([230., 250., 255.]), emis=np.array([230., 250., 255.]), sombra=False)
@@ -123,9 +139,11 @@ def vikingo():
     l.linea([(CX + 18, 48), (CX + 46, 48), (CX + 47, 74), (CX + 32, 100), (CX + 17, 74), (CX + 18, 48)], hexa('c8ced8'), 1)
     for (x, y) in ((22, 55), (42, 55), (21, 70), (43, 70)): l.elipse(CX + x, y, .9, .9, hexa('e8ecf0'), sombra=False)
     # cabeza barbuda
-    cabeza_humana(l, piel, ojos=(70, 110, 130))
-    l.poly([(CX - 14, 22), (CX - 13, 8), (CX - 4, 2), (CX + 6, 3), (CX + 14, 9), (CX + 14, 22), (CX + 11, 16), (CX + 2, 11), (CX - 9, 14)], pelo, mat='pelo', R=6)
-    for k in range(5): l.linea([(CX - 12 + k * 6, 9 + k % 2), (CX - 9 + k * 6, 14)], mez(pelo, (255, 255, 255), .22), 1)
+    cabeza_humana(l, piel, ojos=(70, 110, 130), sombra_ojos=False)
+    l.poly([(CX - 14, 24), (CX - 13, 11), (CX - 4, 6), (CX + 6, 7), (CX + 14, 12), (CX + 14, 24), (CX + 11, 18), (CX + 2, 14), (CX - 9, 17)], pelo, mat='pelo', R=6)
+    for k in range(5): l.linea([(CX - 12 + k * 6, 12 + k % 2), (CX - 9 + k * 6, 17)], mez(pelo, (255, 255, 255), .22), 1)
+    remaches(l, 83, CX - 17, CX + 17, 5, 'e0a838')
+    pliegues(l, CX - 16, 50, CX - 8, 76, hexa('7a5a3a'), 2, 2)
     barba(l, '4a2e1c', 12, ancho=12)
     l.pintar(l.m_rect(int(CX - 3), 36, int(CX + 3), 38), mez(pelo, (110, 30, 30), .5))
     return l
@@ -151,6 +169,7 @@ def _viajero(rojo=True, caja=False, tunica='6b5f35', semilla=43):
     l.poly([(CX - 3, 56), (CX + 3, 56), (CX + 6, 108), (CX - 6, 108)], capa2, R=4, textura=.5)
     for sg in (-1, 1):
         l.capsula(CX + sg * 23, 52, CX + sg * 27, 72, 7, 6, capa, mat='tela')
+    pliegues(l, CX - 26, 56, CX + 26, 106, capa, 9, 3)
     # bandolera y cinturón
     l.poly([(CX - 16, 44), (CX - 10, 44), (CX + 18, 92), (CX + 12, 92)], cuero, mat='cuero', perfil='bisel')
     cinturon(l, 80, 19, bolsa=True)
@@ -208,7 +227,9 @@ def mago_clan_4():
     l.rect(CX - 20, 78, CX - 12, 88, hexa('6a4128'), r=1, mat='cuero', R=3)
     # barba larga y blanca
     pelo = hexa('e8e4dc')
-    cabeza_humana(l, hexa('d8a07a'), ojos=(70, 110, 170), cejas=hexa('d8d4cc'))
+    cabeza_humana(l, hexa('d8a07a'), ojos=(70, 110, 170), cejas=hexa('d8d4cc'), sombra_ojos=False)
+    pliegues(l, CX - 22, 90, CX + 22, 112, tunica, 8, 3)
+    pliegues(l, CX - 17, 50, CX - 4, 80, tunica, 3, 2); pliegues(l, CX + 4, 50, CX + 17, 80, tunica, 3, 2)
     barba(l, pelo, 30, ancho=12.5)
     l.poly([(CX - 14, 30), (CX - 14, 40), (CX - 10, 36)], pelo, mat='pelo', R=2); l.poly([(CX + 14, 30), (CX + 14, 40), (CX + 10, 36)], pelo, mat='pelo', R=2)
     # sombrero puntiagudo con ala y ficha dorada
@@ -240,7 +261,8 @@ def mago_clan_2():
     l.rect(CX - 12, 40, CX + 12, 48, verde2, r=2, R=4)           # cuello alto
     cinturon(l, 80, 21, bolsa=False)
     l.rect(CX - 22, 82, CX - 15, 94, hexa('6a4128'), r=1, mat='cuero', R=3)
-    cabeza_humana(l, piel, ojos=(60, 120, 90))
+    cabeza_humana(l, piel, ojos=(60, 120, 90), sombra_ojos=False)
+    pliegues(l, CX - 22, 88, CX + 22, 112, verde, 8, 3)
     pelo = hexa('6a4a2a')
     l.poly([(CX - 14, 24), (CX - 13, 9), (CX - 4, 3), (CX + 6, 3), (CX + 14, 9), (CX + 14, 24), (CX + 11, 16), (CX + 2, 10), (CX - 9, 14)], pelo, mat='pelo', R=6)
     barba(l, '5a3a20', 8, ancho=11.5)
@@ -266,7 +288,8 @@ def mago_clan_3():
     l.rect(CX - 8, 62, CX + 8, 74, hexa('4a5a6a'), r=2, mat='metal', R=4); l.luz(CX, 68, 4, CIAN)
     cinturon(l, 80, 20, bolsa=True)
     # barba, capucha y monóculo cian
-    cabeza_humana(l, piel, ojos=(70, 110, 170), cejas=hexa('d0ccc4'))
+    pliegues(l, CX - 22, 88, CX + 22, 112, mor, 8, 3)
+    cabeza_humana(l, piel, ojos=(70, 110, 170), cejas=hexa('d0ccc4'), sombra_ojos=False)
     barba(l, 'd8d4cc', 24, ancho=12)
     l.elipse(CX, 28, 17, 21, mor2, R=10)
     l.poly([(CX - 15, 38), (CX - 11, 56), (CX + 11, 56), (CX + 15, 38), (CX + 9, 44), (CX - 9, 44)], mor, R=6)
@@ -302,6 +325,8 @@ def astronauta():
     for i in range(3):
         for j in range(2): l.rect(CX - 9 + i * 6.4, 58 + j * 6.4, CX - 5 + i * 6.4, 62 + j * 6.4, hexa('2a2e36'), perfil='bisel', sombra=False)
     l.elipse(CX - 8, 68.5, 1, 1, hexa('ff5a4a'), emis=np.array([255., 80., 60.]) * .8, sombra=False); l.elipse(CX + 8, 68.5, 1, 1, hexa('5ae2ff'), emis=CIAN * .8, sombra=False)
+    pliegues(l, CX - 20, 48, CX + 20, 84, blanco, 5, 1)
+    remaches(l, 48, CX - 18, CX + 18, 4, 'a0a8b4')
     # mangueras cian
     for sg in (-1, 1):
         l.linea([(CX + sg * 9, 54), (CX + sg * 15, 60), (CX + sg * 18, 70), (CX + sg * 24, 70)], CIAN, 2, emis=CIAN * .85)
