@@ -254,7 +254,7 @@ def cuerpo_humano(l, piel, ropa_pierna, bota, y_hombro=42, ancho=18):
         l.rect(int(x - 10), 121, int(x + 10), 124, mez(bota, (0, 0, 0), 0.55), mat='cuero', perfil='bisel')
 
 
-def brazo(l, lado, hombro, codo, mano, r0, r1, manga, piel=None, puno=None, r_mano=5.2, mat='tela'):
+def brazo(l, lado, hombro, codo, mano, r0, r1, manga, piel=None, puno=None, r_mano=6.3, mat='tela'):
     l.capsula(hombro[0], hombro[1], codo[0], codo[1], r0, (r0 + r1) / 2, manga, mat=mat)
     l.capsula(codo[0], codo[1], mano[0], mano[1], (r0 + r1) / 2, r1, manga, mat=mat)
     if puno is not None:
@@ -263,7 +263,7 @@ def brazo(l, lado, hombro, codo, mano, r0, r1, manga, piel=None, puno=None, r_ma
         l.elipse(mano[0], mano[1] + 3.2, r_mano, r_mano * 1.05, piel, mat='piel', R=4.2)
 
 
-def cabeza_humana(l, piel, cx=CX, cy=27, rx=11.4, ry=12.6, ojos=(96, 62, 36), sombra_ojos=True, cejas=None, mirada=None):
+def cabeza_humana(l, piel, cx=CX, cy=27, rx=12.6, ry=13.6, ojos=(96, 62, 36), sombra_ojos=True, cejas=None, mirada=None):
     l.capsula(cx, cy + 8, cx, cy + 17, 5.2, 5.6, mez(piel, (0, 0, 0), 0.22), mat='piel')
     l.elipse(cx, cy, rx, ry, piel, mat='piel', R=9)
     # orejas
@@ -505,6 +505,12 @@ def personaje_aleatorio(semilla):
             l.elipse(CX + sg * (A + 2), 48, 8, 6, mez(met, (255, 255, 255), .12), mat='metal', R=5)
             for k in (-3, 3): l.elipse(CX + sg * (A + 2) + k, 48, .9, .9, mez(met, (0, 0, 0), .6), sombra=False)
         l.rect(CX - A, 80, CX + A, 86, cuero, mat='cuero', perfil='bisel'); l.rect(CX - 3, 80, CX + 3, 86, oro, mat='metal', perfil='bisel')
+        for sg in (-1, 1):
+            for yy in (48, 58, 70):
+                l.elipse(CX + sg * (A - 2.5), yy, .8, .8, mez(met, (255, 255, 255), .45), sombra=False)
+            l.elipse(CX + sg * (A + 4), 62, 4.5, 3.2, mez(met, (255, 255, 255), .1), mat='metal', R=3)   # codera
+            l.linea([(CX + sg * 5, 47), (CX + sg * 5, 56)], mez(met, (0, 0, 0), .5), 1)
+        l.poly([(CX - 6, y1), (CX + 6, y1), (CX + 4, 52), (CX - 4, 52)], mez(met, (0, 0, 0), .25), mat='malla', R=3)   # gorguera
     elif atuendo == 'chaleco':
         l.poly([(CX - A, y1), (CX + A, y1), (CX + A + 1, 90), (CX - A - 1, 90)], ropa2, R=10)
         l.poly([(CX - A, y1), (CX - 3, y1), (CX - 6, 90), (CX - A - 1, 90)], ropa, R=7)
